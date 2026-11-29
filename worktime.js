@@ -37,7 +37,7 @@ function cache(key,load) {
   return state.cache.get(key);
 }
 const getMonth = (id,ym) => cache(`p:${id}:${ym}`,()=>call('appWtGet',id,ym));
-const getTeams = (teams) => Promise.all(teams.map(t=>cache(`t:${t}:${state.ym}`,()=>call('appWtTeam',t,state.ym))));
+const getTeams = (teams,ym) => Promise.all(teams.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym))));
 function notify(msg) { const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(notify.timer); notify.timer=setTimeout(()=>t.hidden=true,3400); }
 function loginScreen(message='') {
   app.innerHTML=`<main class="panel login-card"><h1>${reviewMode?'근무표 결재':'디자인본부 근무표'}</h1><p>${reviewMode?'지정된 Google 계정으로 로그인해 주세요.':'근무표 비밀번호를 입력해 주세요.'}</p>${reviewMode?'<div id="google-signin"></div><a class="alt" href="./">근무 현황 열기</a>':'<form id="login"><label><span class="sr-only">근무표 비밀번호</span><input required type="password" autocomplete="current-password" id="pin" placeholder="근무표 비밀번호"></label><button class="btn primary" type="submit">접속</button></form><a class="alt" href="?review=1">본부장 · 인사팀 결재</a>'}<p id="login-msg" class="alert" role="alert">${esc(message)}</p></main>`;
@@ -104,7 +104,7 @@ function weekStart(w) {
 }
 function weeklyMeter(total) {
   const w=Math.min(minutes(total)/48,100);
-  return `<div class="timeline ${tier(total)}" role="img" aria-label="총 ${duration(total)}. 기준선 52시간, 62시간"><span style="width:${w}%"></span><i style="left:65%"></i><i style="left:77.5%"></i></div><div class="week-scale-labels"><span>52시간</span><span>62시간</span></div>`;
+  return `<div class="timeline ${tier(total)}" role="img" aria-label="총 ${duration(total)}. 기준선 52시간, 62시간"><span style="width:${w}%"></span><i style="left:65%"></i><i style="left:77.5%"></i></div><div class="week-scale-labels"><span style="left:65%">52시간</span><span style="left:77.5%">62시간</span></div>`;
 }
 const personButton=(p)=>`<button class="person-link" data-person="${esc(p.id)}">${esc(p.name)}</button>`;
 function marks(appr=[]) { return `<span class="marks" aria-label="부서장 ${appr[0]?'완료':'대기'}, 본부장 ${appr[1]?'완료':'대기'}, 인사팀 ${appr[2]?'완료':'대기'}">${['부서','본부','인사'].map((n,i)=>`<span class="${appr[i]?'on':''}">${n}</span>`).join('')}</span>`; }
@@ -124,7 +124,7 @@ async function weeks(alive) {
     }).join('')}`);
     return;
   }
-  const ts=await getTeams(state.team==='전체'?teams():[state.team]); if(!alive())return;
+  const ts=await getTeams(state.team==='전체'?teams():[state.team],state.ym); if(!alive())return;
   const records=ts.flatMap(t=>t.people||[]);
   const dates=[...new Set(records.flatMap(p=>(p.weeks||[]).map(weekStart)).filter(Boolean))].sort();
   const starts=dates.length?dates:[''];
@@ -178,7 +178,8 @@ async function calendar(alive) {
   const src=monthMove(ym,0);
   const thursday=moveDate(day,3-((weekday(day)+6)%7)).slice(0,7);
   const output=await mapLimit(roster,5,async p=>{
-    const primary=await getMonth(p.id,thursday), hit=dayMap([primary],ym).get(day);
+    const primary=await getMonth(p.id,thursday).catch(e=>{if(thursday===src)throw e;return null;});
+    const hit=primary?dayMap([primary],ym).get(day):null;
     if(hit||thursday===src)return hit;
     return dayMap([await getMonth(p.id,src)],ym).get(day);
   });
@@ -211,8 +212,8 @@ async function review(alive) {
   const done=eligible.filter(p=>p.director).length;
   const canExport=eligible.length>0 && done===eligible.length && who!=='hr';
   const rows=inScope.map(p=>{
-    const action=(!p.missing&&((who==='director')||(who==='hr'&&p.director)))?`<button class="btn ${p[who]?'':'primary'}" data-approval="${esc(p.id)}" data-value="${p[who]?'0':'1'}">${p[who]?'결재 취소':'결재'}</button>`:'';
-    return `<div class="review-row"><div>${personButton(p)}${p.excluded?'<small class="muted">PDF 제외</small>':''}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':`<span class="tag ${p.director?'':'missing'}">본부장 ${p.director?'완료':'대기'}</span> <span class="tag ${p.hr?'':'missing'}">인사팀 ${p.hr?'완료':'대기'}</span>`}</div><div>${action}</div></div>`;
+    const action=!p.missing && (!who || who==='director' || (who==='hr'&&p.director)) ? `<button class="btn ${p[who||'department']?'':'primary'}" data-approval="${esc(p.id)}" data-value="${p[who||'department']?'0':'1'}">${p[who||'department']?'결재 취소':who?'결재':'부서장 결재'}</button>`:'';
+    return `<div class="review-row"><div>${personButton(p)}${p.excluded?'<small class="muted">PDF 제외</small>':''}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':`<span class="tag ${p.department?'':'missing'}">부서장 ${p.department?'완료':'대기'}</span> <span class="tag ${p.director?'':'missing'}">본부장 ${p.director?'완료':'대기'}</span> <span class="tag ${p.hr?'':'missing'}">인사팀 ${p.hr?'완료':'대기'}</span>`}</div><div>${action}</div></div>`;
   }).join('');
   put(panel('월 마감 · PDF',`<p>PDF 대상 중 본부장 결재 <strong>${done} / ${eligible.length}명</strong></p><p class="archive-note">윤정윤 · 박현아는 ZIP에서 제외됩니다. 각 구성원의 선택 월 구글시트 탭을 PDF로 저장합니다.</p><div class="actions archive-note">${who!=='hr'?`<button class="btn primary" data-action="export" ${canExport?'':'disabled'}>PDF ZIP 다운로드</button>`:''}</div><p id="archive-status" class="muted" role="status"></p>`)+panel('구성원 결재',rows?`<div class="review-list">${rows}</div>`:empty('결재할 구성원이 없습니다.')));
 }
@@ -302,7 +303,7 @@ document.addEventListener('click',e=>{
     if(b.dataset.date){state.date=b.dataset.date;return render();}
     if(b.dataset.edit)return editDay(b.dataset.id||state.person,b.dataset.edit,b.dataset.source);
     if(b.dataset.roster)return rosterForm(b.dataset.roster);
-    if(b.dataset.approval){b.disabled=true;try {await ops('approve',{id:b.dataset.approval,ym:state.ym,value:b.dataset.value==='1'});state.cache.clear();render();notify(b.dataset.value==='1'?'월 근무표를 결재했습니다.':'결재를 취소했습니다.');}finally{b.disabled=false;}}
+    if(b.dataset.approval){b.disabled=true;try {if(state.me.review) await ops('approve',{id:b.dataset.approval,ym:state.ym,value:b.dataset.value==='1'}); else await call('appWtAppr',{id:b.dataset.approval,ym:state.ym,w:0,v:b.dataset.value==='1'});state.cache.clear();render();notify(b.dataset.value==='1'?'월 근무표를 결재했습니다.':'결재를 취소했습니다.');}finally{b.disabled=false;}}
   };
   run().catch(e=>notify(e.message));
 });
