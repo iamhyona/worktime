@@ -204,8 +204,9 @@ async function reasons(alive) {
 }
 async function review(alive) {
   const ym=state.ym;
-  const data=await ops('status',{ym}); if(!alive())return;
-  const list=data.people;
+  const requests=teams().map(team=>cache(`status:${team}:${ym}`,()=>ops('status',{ym,team})));
+  const statuses=await Promise.all(requests); if(!alive())return;
+  const list=statuses.flatMap(data=>data.people);
   const inScope=list.filter(p=>(state.team==='전체'||p.team===state.team)&&(!state.person||p.id===state.person));
   const who=state.me.review;
   const eligible=list.filter(p=>!p.excluded);
@@ -303,7 +304,21 @@ document.addEventListener('click',e=>{
     if(b.dataset.date){state.date=b.dataset.date;return render();}
     if(b.dataset.edit)return editDay(b.dataset.id||state.person,b.dataset.edit,b.dataset.source);
     if(b.dataset.roster)return rosterForm(b.dataset.roster);
-    if(b.dataset.approval){b.disabled=true;try {if(state.me.review) await ops('approve',{id:b.dataset.approval,ym:state.ym,value:b.dataset.value==='1'}); else await call('appWtAppr',{id:b.dataset.approval,ym:state.ym,w:0,v:b.dataset.value==='1'});state.cache.clear();render();notify(b.dataset.value==='1'?'월 근무표를 결재했습니다.':'결재를 취소했습니다.');}finally{b.disabled=false;}}
+    if(b.dataset.approval) {
+      b.disabled=true;
+      const id=b.dataset.approval, ym=state.ym, value=b.dataset.value==='1', role=state.me.review, p=files().find(f=>f.id===id);
+      try {
+        if(role) await ops('approve',{id,ym,value}); else await call('appWtAppr',{id,ym,w:0,v:value});
+        if(p) {
+          const data=await state.cache.get(`status:${p.team}:${ym}`);
+          const row=data?.people.find(f=>f.id===id);
+          if(row) { row[role||'department']=value; if(role==='director'&&!value)row.hr=false; }
+          state.cache.delete(`t:${p.team}:${ym}`);
+          state.cache.delete(`p:${id}:${ym}`);
+        }
+        render(); notify(value?'월 근무표를 결재했습니다.':'결재를 취소했습니다.');
+      } finally { b.disabled=false; }
+    }
   };
   run().catch(e=>notify(e.message));
 });
