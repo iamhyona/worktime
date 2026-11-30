@@ -151,6 +151,8 @@ header { position:sticky; top:0; z-index:10; background:var(--bg); padding:calc(
 .toast { position:fixed; left:50%; bottom:calc(30px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:rgba(25,31,40,.92); color:#fff; padding:11px 16px; border-radius:12px; font-size:14px; z-index:60; display:none; white-space:nowrap; }
 [hidden]{display:none!important}.hd small{font-size:12px;color:var(--sub)}
 </style>
+<link rel="stylesheet" href="monthly-charts.css?v=1">
+<script src="monthly-charts.js?v=1"></script>
 </head>
 <body>
 <div id="app"><div class="ld">불러오는 중…</div></div>
@@ -184,8 +186,8 @@ function sample(id,ym) {
     const days=[];
     for(let k=0;k<7;k++){
       const d=dAdd(day,k), working=d.startsWith(ym)&&k<5;
-      const h=working ? 8+(weeks.length+index)%4 : 0;
-      days.push({d,i:h?'09:00':'',o:h?pad(10+h)+':00':'',dn:0,w:h?h+'시간':'',rs:''});
+      const h=working ? 8+(weeks.length+index)%6 : 0;
+      days.push({d,i:h?'09:00':'',o:h?pad(10+h)+(h>9?':30':':00'):'',dn:h>9?30:0,w:h?h+'시간':'',rs:h>9?['인쇄 감리','시안 수정','납품 파일 검수'][index%3]:''});
     }
     const total=days.reduce((sum,x)=>sum+hours(x.w),0);
     weeks.push({days,tot:total+'시간',over:total>52?(total-52)+'시간':'',row:weeks.length});
@@ -266,36 +268,10 @@ function weekLabels(n) {
   return L;
 }
 function renderTeam() {
-  var TL = teamList(), miss = TL.filter(function (t) { return !S.teamCache[t + '|' + S.ym]; });
-  if (miss.length) {
-    shell('<div class="ld">' + esc(S.team === ALL ? '전체 팀' : S.team) + ' 근무표를 모으는 중…</div>');
-    var ym = S.ym, sel = S.team;
-    Promise.all(miss.map(function (t) { return call('appWtTeam', S.pin, t, ym).then(function (x) { S.teamCache[t + '|' + ym] = x; }); }))
-      .then(function () { if (!S.who && S.team === sel && S.ym === ym) renderTeam(); })
-      .catch(function (e) { shell('<div class="empty">' + esc(errMsg(e)) + '</div>'); });
-    return;
-  }
-  var n = 4;
-  TL.forEach(function (t) { (S.teamCache[t + '|' + S.ym].people || []).forEach(function (p) { if (p.weeks && p.weeks.length > n) n = p.weeks.length; }); });
-  var WL = weekLabels(n), anyAll = false;
-  var h = TL.map(function (t) {
-    var L = S.teamCache[t + '|' + S.ym].people || [], any = L.some(function (p) { return p.weeks && p.weeks.length; });
-    if (any) anyAll = true;
-    return '<div class="card" style="--n:' + n + '"><div class="ch"><b>' + esc(t) + '</b><small>' + L.length + '명</small></div>' +
-      (any ? '<div class="gh"><span>이름</span>' + WL.map(function (l, i) { return '<span data-wl="' + i + '">' + l + '</span>'; }).join('') + '<span>결재</span></div>' +
-        L.map(function (p) {
-          var cells = '';
-          if (p.err) cells = '<span class="wk over msg">읽기 실패</span>';
-          else if (!p.weeks || !p.weeks.length) cells = '<span class="wk no msg">탭 없음</span>';
-          else for (var i = 0; i < n; i++) cells += wkCell(p.weeks[i]);
-          return '<button class="row" data-go="' + p.id + '"><span class="nm"><b>' + esc(p.name) + '</b></span>' + cells +
-            '<span class="ap">' + [0, 1, 2].map(function (i) { return '<i class="dot' + (p.appr && p.appr[i] ? ' on' : '') + '"></i>'; }).join('') + '</span></button>';
-        }).join('') : '<div class="empty">' + S.ym.replace('-', '년 ').replace(/$/, '월') + ' 근무표 탭이 없어요</div>') + '</div>';
-  }).join('');
-  h += '<p class="note">주 칸은 그 주 총 근무시간이에요(48시간 넘으면 주황, 52시간 넘으면 빨강). 캘린더를 누르면 날짜별 출근·퇴근 시각을 볼 수 있어요. 파란 점은 결재(부서장 · 본부장 · 인사팀)예요.</p>';
-  shell(h);
-  $$('[data-go]').forEach(function (b) { b.onclick = function () { S.who = b.dataset.go; window.scrollTo(0, 0); render(); }; });
-  if (anyAll) loadIO(n);
+  const records=people().map(p=>sample(p.id,S.ym));
+  shell(scheduleCharts(records,S.ym,S.chartFilter||'',esc,v=>Math.round(hours(v)*60)));
+  $$('[data-chart-filter]').forEach(b=>b.onclick=()=>{S.chartFilter=b.dataset.chartFilter;renderTeam();});
+  $$('[data-chart-person]').forEach(b=>b.onclick=()=>{S.who=b.dataset.chartPerson;S.view='c';render();});
 }
 /* 사람별 근무표를 조금씩 불러와 출퇴근 시각 채우기 */
 var IOQ = { busy: 0, gen: 0 };
@@ -331,12 +307,13 @@ function renderCal() {
         return '<div class="cwk">' + w.days.map(function (x, k) {
           if (!x.d) return '<span class="cd blank"></span>';
           var dw = wd(x.d), oth = x.d.slice(0, 7) !== S.ym, e = !(x.i || x.o);
-          return '<button class="cd' + (x.d === t ? ' today' : '') + (oth ? ' oth' : '') + (dw === 0 || dw === 6 ? ' we' : '') + (e ? ' off' : '') + '" data-w="' + wi + '" data-k="' + k + '">' +
-            '<em>' + (+x.d.slice(8)) + '</em>' + (e ? '<i>–</i>' : '<i>' + (hm(x.i) || '–') + '</i><i class="o">' + (hm(x.o) || '–') + '</i>') + (x.rs ? '<u></u>' : '') + '</button>';
+          var hint='저녁 식사 '+(x.dn||0)+'분 · 야근 사유 '+(x.rs||'미기록');
+          return '<button title="'+esc(hint)+'" class="cd' + (x.d === t ? ' today' : '') + (oth ? ' oth' : '') + (dw === 0 || dw === 6 ? ' we' : '') + (e ? ' off' : '') + '" data-w="' + wi + '" data-k="' + k + '">' +
+            '<em>' + (+x.d.slice(8)) + '</em>' + (e ? '<i>–</i>' : '<i>' + (hm(x.i) || '–') + '</i><i class="o">' + (hm(x.o) || '–') + '</i>') + (x.rs || x.dn ? '<span class="cal-hint">'+esc((x.dn||0)+'분 · '+(x.rs||'사유 미기록'))+'</span>' : '') + '</button>';
         }).join('') + '</div><div class="cwt">' + (w.tot && hours(w.tot) ? '<span class="wk' + (hours(w.over) > 0 ? ' over' : hours(w.tot) > 48 ? ' warn' : '') + '">주 ' + esc(fmtH(w.tot)) + '</span>' : '') + '</div>';
       }).join('') + '</div>';
   }
-  h += '<p class="note">칸마다 위가 출근, 아래가 퇴근 시각이에요. 날짜를 누르면 고칠 수 있어요. 점은 야근 사유가 있는 날이에요.</p>';
+  h += '<p class="note">칸마다 위가 출근, 아래가 퇴근 시각이에요. 날짜를 누르면 식사시간과 야근 사유를 확인할 수 있어요.</p>';
   shell(h);
   $$('.cd[data-w]').forEach(function (b) { b.onclick = function () { openEd(d, +b.dataset.w, +b.dataset.k); }; });
 }
