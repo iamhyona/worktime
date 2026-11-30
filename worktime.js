@@ -13,7 +13,7 @@ const monthLabel = (ym) => `${ym.slice(0,4)}년 ${+ym.slice(5)}월`;
 const time = (v) => String(v || '').replace(/^(\d):/, '0$1:');
 const minutes = (v) => { const t = String(v || '').trim(); let m = t.match(/^(\d+)\s*시간\s*(?:(\d+)\s*분)?/); if (m) return +m[1]*60 + +(m[2]||0); m = t.match(/^(\d+):(\d\d)(?::\d\d)?$/); if (m) return +m[1]*60 + +m[2]; m = t.match(/^(\d+)\s*분$/); return m ? +m[1] : 0; };
 const duration = (v) => { const m = typeof v === 'number' ? v : minutes(v); return m ? [Math.floor(m/60) ? Math.floor(m/60)+'시간' : '', m%60 ? m%60+'분' : ''].filter(Boolean).join(' ') : '0시간'; };
-const tier = (v) => minutes(v)>3720 ? 'red' : minutes(v)>3120 ? 'amber' : '';
+const tier = (v) => minutes(v)>=3720 ? 'red' : minutes(v)>3120 ? 'amber' : '';
 const isMonth = (v) => /^20\d\d-(0[1-9]|1[0-2])$/.test(v);
 const collator = new Intl.Collator('ko', {numeric:true});
 const app = $('#app');
@@ -97,8 +97,8 @@ function weekStart(w) {
   return d ? moveDate(d,-((weekday(d)+6)%7)) : '';
 }
 function weeklyMeter(total) {
-  const w=Math.min(minutes(total)/48,100);
-  return `<div class="timeline ${tier(total)}" role="img" aria-label="총 ${duration(total)}. 기준선 52시간, 62시간"><span style="width:${w}%"></span><i style="left:65%"></i><i style="left:77.5%"></i></div><div class="week-scale-labels"><span style="left:65%">52시간</span><span style="left:77.5%">62시간</span></div>`;
+  const scale=Math.max(80,Math.ceil(minutes(total)/600)*10);
+  return `${workloadBar(minutes(total),scale,[52,62])}<div class="week-scale-labels"><span style="left:${5200/scale}%">52시간</span><span style="left:${6200/scale}%">62시간</span></div>`;
 }
 const personButton=(p)=>`<button class="person-link" data-person="${esc(p.id)}">${esc(p.name)}</button>`;
 function marks(appr=[]) { return `<span class="marks" aria-label="부서장 ${appr[0]?'완료':'대기'}, 본부장 ${appr[1]?'완료':'대기'}, 인사팀 ${appr[2]?'완료':'대기'}">${['부서','본부','인사'].map((n,i)=>`<span class="${appr[i]?'on':''}">${n}</span>`).join('')}</span>`; }
@@ -107,7 +107,7 @@ async function weeks(alive) {
     const d=await getMonth(state.person,state.ym); if(!alive())return;
     const ws=d.ym===state.ym?d.weeks||[]:[];
     if(!ws.length) return put(empty('선택한 월의 근무표 탭이 없습니다.'));
-    put(`<div class="legend"><span class="tag amber">52시간 초과 · 62시간 이하</span><span class="tag red">62시간 초과</span></div>${ws.map(w=>{
+    put(`<div class="legend"><span class="tag amber">52시간 초과 · 62시간 미만</span><span class="tag red">62시간 이상</span></div>${ws.map(w=>{
       const days=w.days.filter(x=>x.d); const range=days.length?`${shortDate(days[0].d)} – ${shortDate(days.at(-1).d)}`:'주간 합계';
       return panel(range,`${weeklyMeter(w.tot)}<div class="safe-scroll"><table class="person-table"><thead><tr><th>날짜</th><th>출근</th><th>퇴근</th><th>실 근무</th><th>저녁</th><th>야근 사유</th></tr></thead><tbody>${days.map(x=>`<tr><td><button class="person-link" data-edit="${x.d}" data-source="${d.ym}">${dateLabel(x.d)}</button></td><td class="num">${esc(time(x.i)||'—')}</td><td class="num">${esc(time(x.o)||'—')}</td><td>${x.w?duration(x.w):'—'}</td><td>${+x.dn?`${+x.dn}분`:'—'}</td><td>${reasonItems(x).length?`<button class="person-link" data-edit="${x.d}" data-source="${d.ym}">보기</button>`:'—'}</td></tr>`).join('')}</tbody></table></div>`,`<span class="tag ${tier(w.tot)}">총 ${duration(w.tot)}</span>`);
     }).join('')}`);
