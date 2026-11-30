@@ -74,7 +74,7 @@ async function login(pin,kind='google') {
   app.innerHTML=`<main class="panel login-card">${loading('로그인 확인 중…')}</main>`;
   try {
     const me=await rpc('appWtLogin',pin,state.ym);
-    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view='weeks';
+    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view='dash'; state.person='';
     if (kind==='pin') saved('wt:pin',pin); else reviewToken(pin);
     render();
   } catch (e) { if (kind==='pin') saved('wt:pin',''); else reviewToken(''); loginScreen(/^wtr1\./.test(pin)?e.message:''); }
@@ -96,32 +96,33 @@ const canManage=()=>isFull()||role()==='leader';
 const COLS=[['department','부서장'],['director','본부장'],['hr','인사팀']];
 const myCols=()=>role()==='leader'?['department']:role()==='hr'?['department','director','hr']:isFull()?['department','director']:[];
 const sheetLink=(id)=>{const f=files().find(x=>x.id===id);return f?.url&&/^https:\/\/docs\.google\.com\//.test(f.url)?`<a class="sl" href="${esc(f.url)}" target="_blank" rel="noopener" aria-label="${esc(f.name)} 근무표 시트 열기" data-tip="${esc(f.name)} 근무표 시트">${svg('sheet')}</a>`:'';};
-window.wtSelectTeam=(t)=>{if(!state.me)return;state.team=t;state.person='';state.filter='';render();};
+window.wtSelectTeam=(t)=>{if(!state.me)return;state.team=t;state.person='';state.filter='';if(state.view==='dash')state.view='weeks';render();};
 const btn=(name,label,cls='')=>`<button type="button" class="btn ${cls}" data-action="${name}">${label}</button>`;
 function shell() {
   const p=selected();
   const extra=views;
-  const scope=p?esc(p.name):state.team==='전체'?'디자인본부 전체':esc(state.team);
+  const scope=state.view==='dash'?(role()==='leader'?esc(state.me.team)+' 대시보드':'근무표 대시보드'):p?esc(p.name):state.team==='전체'?'디자인본부 전체':esc(state.team);
   const roleName={hr:'인사팀',director:'본부장',leader:'팀장 · '+(state.me.team||''),admin:'관리자'}[role()]||'';
   const sheet=p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="ib" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="원본 시트" data-tip="${esc(p.name)} 근무표 시트">${svg('sheet')}</a>`:'';
   app.innerHTML=`<div class="tree-layout">${memberTree(files(),state.team,state.person,state.me.admin,canManage(),esc)}<main class="frame">
   <header class="top"><button type="button" class="ib tree-launch" aria-controls="schedule-navigation" aria-expanded="false" aria-label="메뉴" data-tip="메뉴">${svg('menu')}</button><div class="scope"><h1>${scope}</h1>${p?`<small>${esc(p.team)}</small>`:''}${roleName?`<small class="role">${esc(roleName)}</small>`:''}</div><div class="top-actions">${sheet}${iconBtn('refresh','refresh','새로고침')}${iconBtn('logout','logout','로그아웃')}</div></header>
   <div class="bar"><div class="month-nav"><button type="button" class="ib sm" data-action="back" aria-label="이전 달" data-tip="이전 달">${svg('prev')}</button><label class="ym"><span>${ymShort(state.ym)}</span><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"></label><button type="button" class="ib sm" data-action="next" aria-label="다음 달" data-tip="다음 달">${svg('next')}</button>${state.ym!==now.slice(0,7)?'<button type="button" class="chip" data-action="today">오늘</button>':''}</div></div>
-  <nav class="tabs" aria-label="보기 방식">${extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')}</nav><div id="appr"></div><div id="content" aria-live="polite"></div></main></div>`;
+  ${state.view==='dash'?'':`<nav class="tabs" aria-label="보기 방식">`}${state.view==='dash'?'':extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')+'</nav>'}<div id="appr"></div><div id="content" aria-live="polite"></div></main></div>`;
+  if(state.view==='dash'){$('.tree-home')?.setAttribute('aria-pressed','true');document.querySelectorAll('.tree-all [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));}
   const mi=$('#month'); mi?.parentElement.addEventListener('click',e=>{if(e.target!==mi){try{mi.showPicker();}catch(_){mi.focus();}}});
 }
 function panel(title,body,extra='') { return `<section class="panel"><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`; }
 const WAIT_MSG='근무표 데이터가 많아 처음 불러올 때 약 1분 정도 걸려요.<br>창을 닫거나 다른 곳으로 이동하지 말고 잠시만 기다려 주세요.';
 const loading=(s)=>`<div class="loading wait"><span class="spin" aria-hidden="true"></span><p>${s||'불러오는 중…'}</p><small>${WAIT_MSG}</small></div>`;
 const empty=(s)=>`<p class="empty">${esc(s)}</p>`;
-const put=(body)=>{$('#content').innerHTML=body;};
+const put=(body)=>{const ap=$('#appr'),ct=$('#content');if(ap&&ct.contains(ap))ct.before(ap);ct.innerHTML=body;};
 function render() {
   if (!state.me) return;
   const rev=++state.revision;
   shell(); put(loading());
   const alive=()=>rev===state.revision && !!state.me;
   apprStrip(alive);
-  Promise.resolve().then(()=>({weeks,calendar,reasons,review})[state.view](alive)).catch(e=>{if(alive())put(`<p class="alert" role="alert">${esc(e.message)}</p>${btn('refresh','다시 불러오기')}`);});
+  Promise.resolve().then(()=>({dash,weeks,calendar,reasons,review})[state.view](alive)).catch(e=>{if(alive())put(`<p class="alert" role="alert">${esc(e.message)}</p>${btn('refresh','다시 불러오기')}`);});
 }
 function weekStart(w) {
   const d=w.d || w.days?.find(x=>x.d)?.d;
@@ -133,6 +134,31 @@ function weeklyMeter(total) {
 }
 const personButton=(p)=>`<span class="nm"><button class="person-link" data-person="${esc(p.id)}">${esc(p.name)}</button>${sheetLink(p.id)}</span>`;
 function marks(appr=[]) { return `<span class="marks" aria-label="부서장 ${appr[0]?'완료':'대기'}, 본부장 ${appr[1]?'완료':'대기'}, 인사팀 ${appr[2]?'완료':'대기'}">${['부서','본부','인사'].map((n,i)=>`<span class="${appr[i]?'on':''}">${n}</span>`).join('')}</span>`; }
+async function dash(alive) {
+  const tl=role()==='leader'?[state.me.team]:teams(), ym=state.ym, got=new Map();
+  const val=w=>typeof w.tot==='number'?w.tot:minutes(w.tot);
+  const hm=v=>`${Math.floor(v/60)}<small>시간${v%60?' '+v%60+'분':''}</small>`;
+  const draw=()=>{
+    const recs=tl.filter(t=>got.has(t)).flatMap(t=>(got.get(t).people||[]).filter(p=>!p.err).map(p=>({...p,team:t})));
+    const weeksOf=p=>(p.weeks||[]).map(val).filter(v=>v>0);
+    const all=recs.flatMap(weeksOf), avg=all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):0;
+    const over=h=>recs.filter(p=>weeksOf(p).some(v=>h===62?v>=3720:v>h*60)).length;
+    const kpi=[['전체 구성원',`${recs.length}<small>명</small>`,''],['52시간 초과',`${over(52)}<small>명</small>`,over(52)?'t52':''],['62시간 이상',`${over(62)}<small>명</small>`,over(62)?'t62':''],['평균 주 근무',hm(avg),'']].map(([l,v,c])=>`<div class="sc-stat ${c}"><span>${l}</span><strong>${v}</strong></div>`).join('');
+    const teamRows=tl.filter(t=>got.has(t)).map(t=>{const L=recs.filter(p=>p.team===t),W=L.flatMap(weeksOf),a=W.length?Math.round(W.reduce((x,y)=>x+y,0)/W.length):0,o=L.filter(p=>weeksOf(p).some(v=>v>3120)).length;
+      return `<button type="button" class="tb" data-dash-team="${esc(t)}"><span class="tn">${esc(t)}</span><span class="track"><i class="${a>3120?'band1':'band0'}" style="width:${Math.min(100,a/37.2)}%"></i><b style="left:${4000/62}%"></b><b style="left:${5200/62}%"></b></span><span class="tv">${Math.floor(a/60)}시간${a%60?' '+a%60+'분':''}</span><span class="to ${o?'on':''}">${o?'초과 '+o+'명':'—'}</span></button>`;}).join('');
+    const top=recs.map(p=>({p,m:Math.max(0,...weeksOf(p))})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m).slice(0,5)
+      .map(({p,m},i)=>`<li><span class="rk">${i+1}</span>${personButton(p)}<small class="muted">${esc(p.team)}</small><strong class="${m>=3720?'r2':m>3120?'r1':''}">${Math.floor(m/60)}시간${m%60?' '+m%60+'분':''}</strong></li>`).join('');
+    const weeksMap=new Map();
+    recs.forEach(p=>(p.weeks||[]).forEach((w,i)=>{const v=val(w);if(!(v>0))return;const d=w.d||'';const k=d?d.slice(5).replace('-','/'):(i+1)+'주';if(!weeksMap.has(k))weeksMap.set(k,[0,0,0]);weeksMap.get(k)[v>=3720?2:v>3120?1:0]++;}));
+    const legend=['52시간 이하','52시간 초과~62시간 미만','62시간 이상'];
+    const dist=[...weeksMap].sort(([a],[b])=>a.localeCompare(b)).map(([d,n])=>`<div class="sc-dist"><small>${d}</small><div>${n.map((v,i)=>v?`<span class="band${i}" style="flex:${v}" title="${legend[i]} ${v}명">${v}</span>`:'').join('')}</div></div>`).join('');
+    put((got.size<tl.length?`<p class="partial muted"><span class="spin sm" aria-hidden="true"></span>${got.size}/${tl.length}팀 불러옴 · 나머지 팀은 들어오는 대로 더해집니다</p>`:'')+
+      `<section class="dash"><div class="sc-stats k4">${kpi}</div><div id="dash-appr"></div><div class="dash-grid"><article class="sc-card"><b>팀별 평균 주 근무</b><small class="muted sub">기준선 40 · 52시간 · 팀을 누르면 팀 화면</small><div class="teams">${teamRows||'<p class="muted">불러오는 중…</p>'}</div></article><article class="sc-card"><b>이번 달 주 근무시간 TOP 5</b><small class="muted sub">한 주 최대 근무시간 기준</small><ol class="top5">${top||'<p class="muted">기록 없음</p>'}</ol></article></div><article class="sc-card sc-distribution"><b>주차별 근무시간 분포</b><div class="sc-key">${legend.map((l,i)=>`<span><i class="band${i}"></i>${l}</span>`).join('')}</div>${dist||'<p class="muted">기록 없음</p>'}</article></section>`);
+    const ap=$('#appr'),slot=$('#dash-appr'); if(ap&&slot)slot.replaceWith(ap);
+  };
+  draw();
+  await Promise.all(tl.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym)).then(r=>{if(!alive())return;got.set(t,r);draw();})));
+}
 async function weeks(alive) {
   if (state.person) {
     const d=await getMonth(state.person,state.ym); if(!alive())return;
@@ -144,16 +170,13 @@ async function weeks(alive) {
     }).join('')}`);
     return;
   }
-  const ts=await getTeams(state.team==='전체'?teams():[state.team],state.ym); if(!alive())return;
-  const records=ts.flatMap(t=>(t.people||[]).map(p=>({...p,team:t.team})));
-  const draw=()=>put(scheduleCharts(records,state.ym,state.filter,esc,minutes,sheetLink));
-  draw();
-  await mapLimit(records.filter(p=>!p.err && p.weeks?.length && !p.weeks.some(w=>w.days?.length)),4,async p=>{
-    if(!alive())return;
-    const detail=await getMonth(p.id,state.ym);
-    if(detail.ym===state.ym && detail.weeks?.length)p.weeks=detail.weeks;
-  });
-  if(alive())draw();
+  const tl=state.team==='전체'?teams():[state.team], ym=state.ym, got=new Map();
+  const draw=()=>{
+    const records=tl.filter(t=>got.has(t)).flatMap(t=>(got.get(t).people||[]).map(p=>({...p,team:t})));
+    put((got.size<tl.length?`<p class="partial muted"><span class="spin sm" aria-hidden="true"></span>${got.size}/${tl.length}팀 불러옴 · 나머지 팀은 들어오는 대로 더해집니다</p>`:'')+scheduleCharts(records,ym,state.filter,esc,minutes,sheetLink));
+    const ap=$('#appr'), top=document.querySelector('.sc-top'); if(ap&&top)top.after(ap);
+  };
+  await Promise.all(tl.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym)).then(r=>{if(!alive())return;got.set(t,r);draw();})));
 }
 function reasonItems(x) {
   if (Array.isArray(x.reasons)) return x.reasons.filter(v=>String(v.text||'').trim());
@@ -216,7 +239,9 @@ async function calendar(alive) {
 }
 function renderReasonList(entries,personal=false) {
   const list=entries.slice().sort((a,b)=>b.x.d.localeCompare(a.x.d)||collator.compare(a.p.name,b.p.name));
-  return panel('날짜별 야근 사유',list.length?`<ul class="reason-list">${list.map(({x,s,p})=>`<li class="reason"><time datetime="${x.d}">${dateHtml(x.d)}</time><div>${personal?`<strong>${esc(time(x.o)||'—')}</strong>`:`${personButton(p)} <small class="muted">${esc(p.team)}</small>`}</div><aside>${reasonItems(x).map(v=>`<p class="reason-text"><span class="tag ${v.type==='댓글'?'amber':''}">${esc(v.type)}</span>${esc(v.text)}</p>`).join('')}<button class="person-link" data-edit="${x.d}" data-id="${esc(p.id)}" data-source="${esc(s.ym)}">날짜 기록</button></aside></li>`).join('')}</ul>`:empty('등록된 메모 또는 댓글이 없습니다.'),`<small class="muted">${list.length}일 기록</small>`);
+  const card=({x,s,p})=>{const texts=[...new Set(reasonItems(x).map(v=>String(v.text).trim()).filter(Boolean))];
+    return `<article class="rc" data-edit="${x.d}" data-id="${esc(p.id)}" data-source="${esc(s.ym)}" tabindex="0" role="button"><header><time datetime="${x.d}">${dateHtml(x.d)}</time>${personal?'':`<span class="who">${personButton(p)}<small>${esc(p.team)}</small></span>`}<span class="io num">${esc(time(x.i)||'')}${x.o?'–'+esc(time(x.o)):''}</span></header><div class="rc-body">${texts.map(t=>`<p>${esc(t)}</p>`).join('')}</div></article>`;};
+  return panel('날짜별 야근 사유',list.length?`<div class="rc-grid">${list.map(card).join('')}</div>`:empty('등록된 야근 사유가 없습니다.'),`<small class="muted">${list.length}건</small>`);
 }
 async function reasons(alive) {
   const roster=state.person?[selected()].filter(Boolean):people(); const ym=state.ym;
@@ -233,11 +258,18 @@ async function reasons(alive) {
 const statusOf=(team)=>cache(`status:${team}:${state.ym}`,()=>ops('status',{ym:state.ym,team}));
 const scopeTeams=()=>state.team==='전체'?teams():[state.team];
 function apprBtn(col,label,attrs,done){return `<button type="button" class="btn sm ${done?'':'primary'}" ${attrs} data-col="${col}" data-value="${done?'0':'1'}">${done?label+' 취소':label+' 결재'}</button>`;}
-/* 결재란: 위 칸 부서장·본부장·인사팀, 아래 칸 도장 (빈칸 누르면 결재, 도장 누르면 취소) */
+/* 결재 라인 카드: 부서장 ── 본부장 ── 인사팀. 빈 동그라미 누르면 결재, 도장 누르면 취소 */
+const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function lineSteps(cells,attrs,titleText,mini){
+  return `<div class="aline ${mini?'mini':''}">${COLS.map(([c,l],i)=>{const x=cells[c],state=x.all?'done':x.k?'part':'';
+    const dot=x.all?CHECK:(x.n>1?`<span>${x.k}/${x.n}</span>`:'');
+    const node=x.can?`<button type="button" class="dot ${state}" ${attrs} data-col="${c}" data-value="${x.all?'0':'1'}" data-tip="${esc(titleText)} ${l} ${x.all?'결재 취소':'결재하기'}">${dot}</button>`:`<span class="dot ${state}">${dot}</span>`;
+    const link=i?`<i class="ln ${cells[COLS[i-1][0]].all&&x.all?'on':''}"></i>`:'';
+    return `${link}<div class="step">${node}<small>${l}</small>${x.by?`<em>${esc(x.by)}</em>`:''}${x.at?`<time class="at">${esc(x.at)}</time>`:''}</div>`;}).join('')}</div>`;
+}
 function stampBox(title,cells,attrs){
-  return `<div class="stamp-card"><div class="stamp-title">${title}</div><table class="stamp"><tr>${COLS.map(([,l])=>`<th>${l}</th>`).join('')}</tr><tr>${COLS.map(([c,l])=>{const x=cells[c],can=x.can;
-    const inner=x.all?`<span class="seal">결재</span>`:(x.n?`<span class="cnt">${x.k}/${x.n}</span>`:'<span class="cnt">—</span>');
-    return `<td>${can?`<button type="button" class="stamp-btn ${x.all?'done':''}" ${attrs} data-col="${c}" data-value="${x.all?'0':'1'}" data-tip="${esc(title.replace(/<[^>]+>/g,''))} ${l} ${x.all?'결재 취소':'결재하기'}">${inner}</button>`:inner}</td>`;}).join('')}</tr></table></div>`;
+  const t=title.replace(/<[^>]+>/g,''), done=COLS.filter(([c])=>cells[c].all).length;
+  return `<div class="aline-card"><div class="ac-head"><b>${title}</b><small>${done===3?'결재 완료':done?`${done}/3 단계`:'결재 대기'}</small></div>${lineSteps(cells,attrs,t)}</div>`;
 }
 async function apprStrip(alive) {
   const box=$('#appr'); if(!box||!myCols().length)return;
@@ -245,10 +277,10 @@ async function apprStrip(alive) {
   try {
     const tl=scopeTeams(), data=await Promise.all(tl.map(statusOf)); if(!alive())return;
     const cols=myCols();
-    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length;return [c,{n,k,all:n>0&&k===n,can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
+    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length,names=[...new Set(L.filter(p=>p[c]).map(p=>p[c+'By']).filter(Boolean))];return [c,{n,k,all:n>0&&k===n,by:names.length===1?names[0]:names.length>1?names[0]+' 외':'',at:(()=>{const ds=L.filter(p=>p[c]).map(p=>p[c+'At']).filter(Boolean).sort();return n>0&&k===n&&ds.length?ds.at(-1):'';})(),can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
     if(state.person){
       const p=data.flatMap(d=>d.people).find(x=>x.id===state.person); if(!p||p.missing){box.innerHTML='';return;}
-      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
+      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
       box.innerHTML=`<div class="appr open">${stampBox(esc(p.name),cells,`data-approval="${esc(p.id)}"`)}</div>`;
       return;
     }
@@ -269,7 +301,7 @@ async function review(alive) {
   const done=eligible.filter(p=>p.director).length;
   const canExport=isFull() && state.me.reviewEnabled && eligible.length>0 && done===eligible.length;
   const who=(e)=>e?` · ${esc(String(e).split('@')[0])}`:'';
-  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':`<table class="stamp mini"><tr>${COLS.map(([,l])=>`<th>${l}</th>`).join('')}</tr><tr>${COLS.map(([c,l])=>{const can=cols.includes(c)&&!(c==='hr'&&!p.director),inner=p[c]?`<span class="seal">결재</span>`:'';return `<td>${can?`<button type="button" class="stamp-btn ${p[c]?'done':''}" data-approval="${esc(p.id)}" data-col="${c}" data-value="${p[c]?'0':'1'}" data-tip="${esc(p.name)} ${l} ${p[c]?'결재 취소'+who(p[c+'By']):'결재하기'}">${inner}</button>`:inner}</td>`;}).join('')}</tr></table>`}</div></div>`).join('');
+  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':lineSteps(Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}])),`data-approval="${esc(p.id)}"`,p.name,true)}</div></div>`).join('');
   put((isFull()?panel('월 마감 · PDF',`${state.me.reviewEnabled?'':'<p class="alert">본부장 · 인사팀 계정 활성화 대기 중</p>'}<p>PDF 대상 중 본부장 결재 <strong>${done} / ${eligible.length}명</strong></p><p class="archive-note">각 구성원의 선택 월 구글시트 탭을 PDF로 저장합니다.</p><div class="actions archive-note"><button class="btn primary" data-action="export" ${canExport?'':'disabled'}>PDF ZIP 다운로드</button></div><p id="archive-status" class="muted" role="status"></p>`):'')+panel('구성원 결재',rows?`<div class="review-list">${rows}</div>`:empty('결재할 구성원이 없습니다.')));
 }
 function dialog(title,body,submitLabel,submit) {
@@ -367,6 +399,7 @@ function downloadZip(data) {
 }
 async function action(name,button) {
   if(name==='logout')return signOut();
+  if(name==='dash'){state.view='dash';state.person='';state.filter='';state.team=role()==='leader'?state.me.team:'전체';document.querySelector('.tree-open')&&setTreeOpen(false);return render();}
   if(name==='refresh')return reloadRoster();
   if(name==='back'||name==='next')return setMonth(monthMove(state.ym,name==='back'?-1:1));
   if(name==='today')return setMonth(now.slice(0,7));
@@ -380,13 +413,15 @@ async function action(name,button) {
   }
 }
 document.addEventListener('click',e=>{
+  const rc=e.target.closest('article.rc'); if(rc&&!e.target.closest('a,button')){const id=rc.dataset.id||state.person;editDay(id,rc.dataset.edit,rc.dataset.source).catch(err=>notify(err.message));return;}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const run=async()=>{
-    if(b.dataset.treeTeam!==undefined){state.team=b.dataset.treeTeam;state.person=b.dataset.treePerson;state.filter='';state.view=state.person?'calendar':'weeks';return render();}
+    if(b.dataset.treeTeam!==undefined){state.team=b.dataset.treeTeam;state.person=b.dataset.treePerson;state.filter='';state.view=state.person?'calendar':(state.view==='dash'?'weeks':state.view);return render();}
     if(b.dataset.team!==undefined){state.team=b.dataset.team;state.person='';state.filter='';return render();}
     if(b.dataset.scopePerson!==undefined){state.person=b.dataset.scopePerson;state.filter='';return render();}
     if(b.hasAttribute('data-chart-filter')){state.filter=b.dataset.chartFilter;return render();}
     if(b.dataset.chartPerson){state.person=b.dataset.chartPerson;state.view='calendar';return render();}
+    if(b.dataset.dashTeam){state.team=b.dataset.dashTeam;state.person='';state.view='weeks';return render();}
     if(b.dataset.action)return action(b.dataset.action,b);
     if(b.dataset.view){state.view=b.dataset.view;return render();}
     if(b.dataset.person){const p=files().find(x=>x.id===b.dataset.person);if(!p)return;state.person=p.id;state.team=['전체',p.team].includes(state.team)?state.team:p.team;state.view='calendar';return render();}
