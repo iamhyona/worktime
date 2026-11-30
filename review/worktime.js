@@ -144,16 +144,13 @@ async function weeks(alive) {
     }).join('')}`);
     return;
   }
-  const ts=await getTeams(state.team==='전체'?teams():[state.team],state.ym); if(!alive())return;
-  const records=ts.flatMap(t=>(t.people||[]).map(p=>({...p,team:t.team})));
-  const draw=()=>put(scheduleCharts(records,state.ym,state.filter,esc,minutes,sheetLink));
-  draw();
-  await mapLimit(records.filter(p=>!p.err && p.weeks?.length && !p.weeks.some(w=>w.days?.length)),4,async p=>{
-    if(!alive())return;
-    const detail=await getMonth(p.id,state.ym);
-    if(detail.ym===state.ym && detail.weeks?.length)p.weeks=detail.weeks;
-  });
-  if(alive())draw();
+  const tl=state.team==='전체'?teams():[state.team], ym=state.ym, got=new Map();
+  const draw=()=>{
+    const records=tl.filter(t=>got.has(t)).flatMap(t=>(got.get(t).people||[]).map(p=>({...p,team:t})));
+    put((got.size<tl.length?`<p class="partial muted"><span class="spin sm" aria-hidden="true"></span>${got.size}/${tl.length}팀 불러옴 · 나머지 팀은 들어오는 대로 더해집니다</p>`:'')+scheduleCharts(records,ym,state.filter,esc,minutes,sheetLink));
+    const ap=$('#appr'), top=document.querySelector('.sc-top'); if(ap&&top)top.after(ap);
+  };
+  await Promise.all(tl.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym)).then(r=>{if(!alive())return;got.set(t,r);draw();})));
 }
 function reasonItems(x) {
   if (Array.isArray(x.reasons)) return x.reasons.filter(v=>String(v.text||'').trim());

@@ -343,3 +343,6 @@ dialog:has(.rs){width:min(100% - 32px,440px)}
 .appr-fold[open] summary .chev{transform:rotate(180deg)}
 .appr-fold .appr{margin:10px 0 0}
 .appr.open{margin:-8px 0 16px}
+.partial{display:flex;align-items:center;gap:8px;font-size:13px;margin:-8px 0 12px}
+.spin.sm{width:14px;height:14px;border-width:2px}
+.sc #appr .appr-fold,.sc #appr .appr.open{margin:0 0 16px}
