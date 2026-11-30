@@ -395,3 +395,6 @@ dialog:has(.rs){width:min(100% - 32px,440px)}
 .aline .step{min-height:64px}
 .aline .step .at{font-size:10px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:-3px}
 .lead{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--soft);color:var(--sub);font-size:10px;font-weight:700;line-height:16px;vertical-align:1px}
+.aline .dot.na{border:1.5px solid var(--soft);background:var(--soft);color:var(--faint)}
+.aline .step.na small{color:var(--faint)}
+.aline .step.na em{font-style:normal;font-size:10px}

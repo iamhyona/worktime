@@ -94,6 +94,8 @@ const role=()=>state.me?.review||(state.me?.email?'admin':'pin');
 const isFull=()=>['admin','director','hr'].includes(role());
 const canManage=()=>isFull()||role()==='leader';
 const COLS=[['department','부서장'],['director','본부장'],['hr','인사팀']];
+const NO_DEPT=['비주얼기획']; // 팀장 없는 팀 = 부서장 결재 없음
+const na=(team,c)=>c==='department'&&NO_DEPT.includes(team);
 const myCols=()=>role()==='leader'?['department']:role()==='hr'?['department','director','hr']:isFull()?['department','director']:[];
 const sheetLink=(id)=>{const f=files().find(x=>x.id===id);return f?.url&&/^https:\/\/docs\.google\.com\//.test(f.url)?`<a class="sl" href="${esc(f.url)}" target="_blank" rel="noopener" aria-label="${esc(f.name)} 근무표 시트 열기" data-tip="${esc(f.name)} 근무표 시트">${svg('sheet')}</a>`:'';};
 window.wtSelectTeam=(t)=>{if(!state.me)return;state.team=t;state.person='';state.filter='';if(state.view==='dash')state.view='weeks';render();};
@@ -261,15 +263,15 @@ function apprBtn(col,label,attrs,done){return `<button type="button" class="btn 
 /* 결재 라인 카드: 부서장 ── 본부장 ── 인사팀. 빈 동그라미 누르면 결재, 도장 누르면 취소 */
 const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function lineSteps(cells,attrs,titleText,mini){
-  return `<div class="aline ${mini?'mini':''}">${COLS.map(([c,l],i)=>{const x=cells[c],state=x.all?'done':x.k?'part':'';
+  return `<div class="aline ${mini?'mini':''}">${COLS.map(([c,l],i)=>{const x=cells[c];if(x.na){return `<div class="step na"><span class="dot na" data-tip="부서장 결재 없음">—</span><small>${l}</small><em class="muted">해당 없음</em></div>`;}const state=x.all?'done':x.k?'part':'';
     const dot=x.all?CHECK:(x.n>1?`<span>${x.k}/${x.n}</span>`:'');
     const node=x.can?`<button type="button" class="dot ${state}" ${attrs} data-col="${c}" data-value="${x.all?'0':'1'}" data-tip="${esc(titleText)} ${l} ${x.all?'결재 취소':'결재하기'}">${dot}</button>`:`<span class="dot ${state}">${dot}</span>`;
-    const link=i?`<i class="ln ${cells[COLS[i-1][0]].all&&x.all?'on':''}"></i>`:'';
+    const link=i?`<i class="ln ${(cells[COLS[i-1][0]].all||cells[COLS[i-1][0]].na)&&x.all?'on':''}"></i>`:'';
     return `${link}<div class="step">${node}<small>${l}</small>${x.by?`<em>${esc(x.by)}</em>`:''}${x.at?`<time class="at">${esc(x.at)}</time>`:''}</div>`;}).join('')}</div>`;
 }
 function stampBox(title,cells,attrs){
-  const t=title.replace(/<[^>]+>/g,''), done=COLS.filter(([c])=>cells[c].all).length;
-  return `<div class="aline-card"><div class="ac-head"><b>${title}</b><small>${done===3?'결재 완료':done?`${done}/3 단계`:'결재 대기'}</small></div>${lineSteps(cells,attrs,t)}</div>`;
+  const t=title.replace(/<[^>]+>/g,''), tot=COLS.filter(([c])=>!cells[c].na).length, done=COLS.filter(([c])=>!cells[c].na&&cells[c].all).length;
+  return `<div class="aline-card"><div class="ac-head"><b>${title}</b><small>${done===tot?'결재 완료':done?`${done}/${tot} 단계`:'결재 대기'}</small></div>${lineSteps(cells,attrs,t)}</div>`;
 }
 async function apprStrip(alive) {
   const box=$('#appr'); if(!box||!myCols().length)return;
@@ -277,16 +279,16 @@ async function apprStrip(alive) {
   try {
     const tl=scopeTeams(), data=await Promise.all(tl.map(statusOf)); if(!alive())return;
     const cols=myCols();
-    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length,names=[...new Set(L.filter(p=>p[c]).map(p=>p[c+'By']).filter(Boolean))];return [c,{n,k,all:n>0&&k===n,by:names.length===1?names[0]:names.length>1?names[0]+' 외':'',at:(()=>{const ds=L.filter(p=>p[c]).map(p=>p[c+'At']).filter(Boolean).sort();return n>0&&k===n&&ds.length?ds.at(-1):'';})(),can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
+    const cellsOf=(L0,team)=>Object.fromEntries(COLS.map(([c])=>{if(team&&na(team,c))return [c,{na:true}];const L=c==='department'?L0.filter(p=>!NO_DEPT.includes(p.team)):L0;const n=L.length,k=L.filter(p=>p[c]).length,names=[...new Set(L.filter(p=>p[c]).map(p=>p[c+'By']).filter(Boolean))];return [c,{n,k,all:n>0&&k===n,by:names.length===1?names[0]:names.length>1?names[0]+' 외':'',at:(()=>{const ds=L.filter(p=>p[c]).map(p=>p[c+'At']).filter(Boolean).sort();return n>0&&k===n&&ds.length?ds.at(-1):'';})(),can:cols.includes(c)&&n>0&&c!=='hr'}];}));
     if(state.person){
       const p=data.flatMap(d=>d.people).find(x=>x.id===state.person); if(!p||p.missing){box.innerHTML='';return;}
-      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
+      const cells=Object.fromEntries(COLS.map(([c])=>[c,na(p.team,c)?{na:true}:{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
       box.innerHTML=`<div class="appr open">${stampBox(esc(p.name),cells,`data-approval="${esc(p.id)}"`)}</div>`;
       return;
     }
     const allL=data.flatMap(d=>d.people.filter(p=>!p.missing));
-    const cards=(state.team==='전체'&&isFull()&&tl.length>1?stampBox('전체',cellsOf(allL),'data-approve-all="1"'):'')+data.map((d,i)=>stampBox(esc(tl[i]),cellsOf(d.people.filter(p=>!p.missing)),`data-approve-team="${esc(tl[i])}"`)).join('');
-    const sum=COLS.map(([c,l])=>{const n=allL.length,k=allL.filter(p=>p[c]).length;return `<span class="${n&&k===n?'on':''}">${l} <b>${k}/${n}</b></span>`;}).join('');
+    const cards=(state.team==='전체'&&isFull()&&tl.length>1?stampBox('전체',cellsOf(allL),'data-approve-all="1"'):'')+data.map((d,i)=>stampBox(esc(tl[i]),cellsOf(d.people.filter(p=>!p.missing),tl[i]),`data-approve-team="${esc(tl[i])}"`)).join('');
+    const sum=COLS.map(([c,l])=>{const LL=c==='department'?allL.filter(p=>!NO_DEPT.includes(p.team)):allL,n=LL.length,k=LL.filter(p=>p[c]).length;return `<span class="${n&&k===n?'on':''}">${l} <b>${k}/${n}</b></span>`;}).join('');
     const open=saved('wt:apprOpen')==='1';
     box.innerHTML=`<details class="appr-fold" ${open?'open':''}><summary><span class="t">결재</span>${sum}<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary><div class="appr">${cards}</div></details>`;
     box.querySelector('details').addEventListener('toggle',e=>saved('wt:apprOpen',e.target.open?'1':''));
@@ -301,7 +303,7 @@ async function review(alive) {
   const done=eligible.filter(p=>p.director).length;
   const canExport=isFull() && state.me.reviewEnabled && eligible.length>0 && done===eligible.length;
   const who=(e)=>e?` · ${esc(String(e).split('@')[0])}`:'';
-  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':lineSteps(Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}])),`data-approval="${esc(p.id)}"`,p.name,true)}</div></div>`).join('');
+  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':lineSteps(Object.fromEntries(COLS.map(([c])=>[c,na(p.team,c)?{na:true}:{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}])),`data-approval="${esc(p.id)}"`,p.name,true)}</div></div>`).join('');
   put((isFull()?panel('월 마감 · PDF',`${state.me.reviewEnabled?'':'<p class="alert">본부장 · 인사팀 계정 활성화 대기 중</p>'}<p>PDF 대상 중 본부장 결재 <strong>${done} / ${eligible.length}명</strong></p><p class="archive-note">각 구성원의 선택 월 구글시트 탭을 PDF로 저장합니다.</p><div class="actions archive-note"><button class="btn primary" data-action="export" ${canExport?'':'disabled'}>PDF ZIP 다운로드</button></div><p id="archive-status" class="muted" role="status"></p>`):'')+panel('구성원 결재',rows?`<div class="review-list">${rows}</div>`:empty('결재할 구성원이 없습니다.')));
 }
 function dialog(title,body,submitLabel,submit) {
