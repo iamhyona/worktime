@@ -19,7 +19,8 @@ const ICON = {
   prev:'<path d="M14 6l-6 6 6 6"/>', next:'<path d="M10 6l6 6-6 6"/>',
   meal:'<path d="M7 3v8a2 2 0 0 0 2 2v8"/><path d="M11 3v8"/><path d="M17 3c-1.7 1-2.5 3-2.5 6s.8 4 2.5 4v8"/>',
   note:'<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
-  out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  out:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6 1.6 0 3 .6 4.1 1.6"/><path d="M16 17h6"/>',
+  move:'<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
   trash:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
   users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c1.8.8 3 2.6 3 5"/>'
 };
@@ -319,7 +320,7 @@ function rosterDialog() {
   const mine=role()==='leader'?[state.me.team]:(state.me.teams?.length?state.me.teams:ALL_TEAMS);
   if(!rosterOpen.size)rosterOpen.add(role()==='leader'?state.me.team:(state.team!=='전체'?state.team:mine[0]));
   const opts=(cur)=>ALL_TEAMS.map(t=>`<option value="${esc(t)}"${t===cur?' selected':''}>${esc(t)}</option>`).join('');
-  const sec=mine.map(t=>{const L=leaderFirst(files().filter(f=>f.team===t));return `<details class="rs" data-rs="${esc(t)}" ${rosterOpen.has(t)?'open':''}><summary><b>${esc(t)}</b><small>${L.length}명</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${isLeader(f)?'<small class="lead">팀장</small>':''}${sheetLink(f.id)}</span><select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀 이동" data-tip="팀 이동">${opts(f.team)}</select><button type="button" class="ib sm" data-roster-out="${esc(f.id)}" aria-label="퇴사" data-tip="${esc(f.name)} 퇴사 (반영 월부터 목록에서 빠짐)">${svg('out')}</button><button type="button" class="ib sm danger" data-roster-del="${esc(f.id)}" aria-label="삭제" data-tip="${esc(f.name)} 삭제 (모든 달에서 빠짐)">${svg('trash')}</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="이름 입력 후 추가 (근무표 시트 자동 생성)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></details>`;}).join('');
+  const sec=mine.map(t=>{const L=leaderFirst(files().filter(f=>f.team===t));return `<details class="rs" data-rs="${esc(t)}" ${rosterOpen.has(t)?'open':''}><summary><b>${esc(t)}</b><small>${L.length}명</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${isLeader(f)?'<small class="lead">팀장</small>':''}${sheetLink(f.id)}</span><label class="rs-move" data-tip="팀 이동">${svg('move')}<select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀 이동">${opts(f.team)}</select></label><button type="button" class="pb" data-roster-out="${esc(f.id)}" data-tip="반영 월부터 목록에서 빠짐 · 이전 달 기록 유지">${svg('out')}퇴사</button><button type="button" class="pb danger" data-roster-del="${esc(f.id)}" data-tip="모든 달에서 빠짐 · 시트 파일은 보관">${svg('trash')}삭제</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="이름 입력 후 추가 (근무표 시트 자동 생성)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></details>`;}).join('');
   dialog('구성원 관리',`<div class="rs-top"><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></div>${sec}`);
   $('#roster-ym').onchange=e=>{rosterYm=e.target.value;};
   modal.querySelectorAll('details.rs').forEach(d=>d.addEventListener('toggle',()=>{d.open?rosterOpen.add(d.dataset.rs):rosterOpen.delete(d.dataset.rs);}));

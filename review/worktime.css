@@ -319,7 +319,7 @@ dialog .actions{margin:12px 0}
 .rs summary small{color:var(--mute);font-weight:600}
 .rs summary .chev{margin-left:auto;width:20px;height:20px;color:var(--mute);transition:transform .15s}
 .rs[open] summary .chev{transform:rotate(180deg)}
-.rs-row{display:grid;grid-template-columns:minmax(0,1fr) 84px 32px 32px;align-items:center;gap:4px;min-height:40px;padding:0 4px}
+.rs-row{display:grid;grid-template-columns:minmax(0,1fr) 96px auto auto;align-items:center;gap:4px;min-height:40px;padding:0 4px}
 .rs-row .rs-team{height:30px;padding:0 6px;font-size:13px}
 .ib.danger{color:var(--red)}
 .ib.confirm{background:var(--red);color:#fff}
@@ -398,3 +398,13 @@ dialog:has(.rs){width:min(100% - 32px,440px)}
 .aline .dot.na{border:1.5px solid var(--soft);background:var(--soft);color:var(--faint)}
 .aline .step.na small{color:var(--faint)}
 .aline .step.na em{font-style:normal;font-size:10px}
+.rs-move{position:relative;display:flex;align-items:center}
+.rs-move svg{position:absolute;left:8px;width:14px;height:14px;color:var(--mute);pointer-events:none}
+.rs-move .rs-team{padding-left:26px;width:100%}
+.pb{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 8px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}
+.pb svg{width:15px;height:15px}
+.pb:hover{border-color:var(--sub);color:var(--ink)}
+.pb.danger{color:var(--red);border-color:#f6c5ca}
+.pb.danger:hover{border-color:var(--red)}
+.pb.confirm{background:var(--red);border-color:var(--red);color:#fff}
+dialog:has(.rs){width:min(100% - 32px,500px)}
