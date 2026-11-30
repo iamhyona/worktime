@@ -60,3 +60,8 @@
 .team-table .value {font-size:12px;padding:5px 3px}
 .team-table th,.team-table td {padding:8px 3px}
 @media(min-width:701px){.metric{padding:12px}.metric .number{font-size:26px}.panel{padding:16px}.tabs button{padding:7px 12px}}
+/* 2026-11-30 로그인 · 구성원 관리 */
+.login-or{display:flex;align-items:center;gap:10px;margin:18px 0 0;color:var(--muted);font-size:13px}.login-or::before,.login-or::after{content:'';flex:1;border-top:1px solid var(--line)}
+.login-card form{display:flex;gap:8px;align-items:end}.login-card form label{flex:1}
+.roster-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.roster-actions .btn{min-height:32px;padding:4px 10px;font-size:13px}.roster-table td:last-child,.roster-table th:last-child{text-align:right}
+dialog .actions{margin:12px 0}
