@@ -78,7 +78,7 @@ function shell() {
   const extra=state.me.admin?views:views.slice(0,3);
   app.innerHTML=`<header class="top"><div class="top-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>디자인본부 근무표</strong><small>${state.me.review==='hr'?'인사팀 결재':state.me.review==='director'?'본부장 결재':'근무 기록'}</small></div></div><div class="top-actions"><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div></div></header>
   <main class="frame"><div class="heading"><div><h1>${monthLabel(state.ym)} 근무표</h1><p>${p?`${esc(p.team)} · ${esc(p.name)}`:state.team==='전체'?'디자인본부 전체':esc(state.team)}</p></div><div class="month-nav"><button data-action="back" aria-label="이전 달">‹</button><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"><button data-action="next" aria-label="다음 달">›</button></div></div>
-  <div class="filters">${state.me.admin?`<label><span>팀</span><select id="team">${option('전체','전체 팀',state.team)}${teams().map(t=>option(t,t,state.team)).join('')}</select></label>`:''}<label><span>구성원</span><select id="person">${option('','전체 구성원',state.person)}${people().map(f=>option(f.id,state.team==='전체'?`${f.name} · ${f.team}`:f.name,state.person)).join('')}</select></label><div class="actions">${p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">원본 시트 ↗</a>`:''}${state.me.admin&&!state.me.review?btn('roster','구성원 관리'):''}</div></div>
+  <div class="filters"><div class="scope-filters">${state.me.admin?`<div class="scope-row" role="group" aria-label="팀">${['전체',...teams()].map(t=>`<button data-team="${esc(t)}" aria-pressed="${state.team===t}">${esc(t)}</button>`).join('')}</div>`:''}<div class="scope-row" role="group" aria-label="구성원"><button data-scope-person="" aria-pressed="${!state.person}">모두 보기</button>${people().map(p=>`<button data-scope-person="${esc(p.id)}" aria-pressed="${p.id===state.person}">${esc(p.name)}</button>`).join('')}</div></div><div class="actions">${p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">원본 시트 ↗</a>`:''}${state.me.admin&&!state.me.review?btn('roster','구성원 관리'):''}</div></div>
   <nav class="tabs" aria-label="보기 방식">${extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')}</nav><div id="content" aria-live="polite"></div></main>`;
 }
 function panel(title,body,extra='') { return `<section class="panel"><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`; }
@@ -291,6 +291,8 @@ async function action(name,button) {
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const run=async()=>{
+    if(b.dataset.team!==undefined){state.team=b.dataset.team;state.person='';state.filter='';return render();}
+    if(b.dataset.scopePerson!==undefined){state.person=b.dataset.scopePerson;state.filter='';return render();}
     if(b.dataset.action)return action(b.dataset.action,b);
     if(b.dataset.view){state.view=b.dataset.view;return render();}
     if(b.dataset.person){const p=files().find(x=>x.id===b.dataset.person);if(!p)return;state.person=p.id;state.team=['전체',p.team].includes(state.team)?state.team:p.team;state.view='calendar';return render();}
