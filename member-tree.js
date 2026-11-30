@@ -1,7 +1,9 @@
 function memberTree(list,team,person,admin,manage,esc){
  const groups=[...new Set(list.map(p=>p.team))];
+ const chev='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>';
  const row=(t,p,label)=>`<button data-tree-team="${esc(t)}" data-tree-person="${esc(p)}" aria-pressed="${p?person===p:!person&&team===t}">${esc(label)}</button>`;
- return `<button type="button" class="tree-launch" aria-controls="schedule-navigation" aria-expanded="false">메뉴</button><button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b>근무표<button class="tree-close" aria-label="메뉴 닫기">×</button></b>${admin?row('전체','','전체 보기'):''}${groups.map(t=>`<details ${team===t||team==='전체'||list.some(p=>p.id===person&&p.team===t)?'open':''}><summary>${esc(t)}</summary><div>${row(t,'','팀 전체')}${list.filter(p=>p.team===t).map(p=>row(t,p.id,p.name)).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage">구성원 관리</button>':''}</nav></aside>`;
+ const openTeam=t=>(team===t)||list.some(p=>p.id===person&&p.team===t);
+ return `<button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b>근무표<button class="tree-close ib" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b>${admin?`<div class="tree-all">${row('전체','','디자인본부 전체')}</div>`:''}${groups.map(t=>`<details ${openTeam(t)?'open':''}><summary>${row(t,'',t)}${chev}</summary><div>${list.filter(p=>p.team===t).map(p=>row(t,p.id,p.name)).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>구성원 관리</button>':''}</nav></aside>`;
 }
 function enableDayTooltip(){
  let tip,active;
@@ -29,6 +31,7 @@ function setTreeOpen(open) {
   else layout.querySelector('.tree-launch')?.focus();
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('summary [data-tree-team]'))e.preventDefault();
   if(e.target.closest('.tree-launch'))setTreeOpen(true);
   else if(e.target.closest('.tree-shade,.tree-close'))setTreeOpen(false);
 });

@@ -20,15 +20,17 @@ function scheduleCharts(people,month,filter,esc,minutes) {
       const label=day?day.slice(5).replace('-','/'):(i+1)+'주';
       const v=vals[i],range=v>=3720?2:v>3120?1:0;
       if(!p.err&&w.tot&&v>0){if(!weeks.has(label))weeks.set(label,[0,0,0]);weeks.get(label)[range]++;}
-      return `<div class="sc-line"><small>${esc(label)}</small>${workloadBar(v,scale)}<strong>${w.tot?span(v):'—'}${range?` <em class="level${range}">${range===2?62:52}↑</em>`:''}</strong></div>`;
+      return `<div class="sc-line"><small>${esc(label)}</small>${workloadBar(v,scale)}<strong>${v>0?span(v):'—'}${range?` <em class="level${range}">${range===2?62:52}↑</em>`:''}</strong></div>`;
     }).join('');
     if(!rows.includes(p))return '';
 
 
-    return `<article class="sc-card"><header class="sc-head"><button data-chart-person="${esc(p.id)}">${esc(p.name)}</button><small>${esc(p.team||'')} · ${p.appr?.[2]?'인사팀 결재':p.appr?.[1]?'본부장 결재':p.appr?.[0]?'부서장 결재':'결재 대기'}</small></header>${p.err?'조회 실패':vals.some(v=>v>0)?`<div class="sc-sub">주별 근무시간 <small>기준선 40 · 52 · 62시간</small></div>${bars}`:'이번 달 기록 없음'}</article>`;
+    return `<article class="sc-card"><header class="sc-head"><button data-chart-person="${esc(p.id)}">${esc(p.name)}</button><small>${esc(p.team||'')} · ${p.appr?.[2]?'인사팀 결재':p.appr?.[1]?'본부장 결재':p.appr?.[0]?'부서장 결재':'결재 대기'}</small></header>${p.err?'조회 실패':vals.some(v=>v>0)?`<div class="sc-sub">주별 근무시간 <small>기준선 40 · 52 · 62</small></div>${bars}`:'이번 달 기록 없음'}</article>`;
   }).join('');
-  const stats=[['','전체 구성원',people.length],['52','52시간 초과자',count(52)],['62','62시간 이상자',count(62)]].map(([k,l,n])=>`<button class="sc-stat" data-chart-filter="${k}" aria-pressed="${String(filter||'')===k}">${l}<strong>${n}<small>명</small></strong><i><b style="width:${pct(n,people.length)}%"></b></i></button>`).join('');
+  const all=people.filter(p=>!p.err).flatMap(values).filter(v=>v>0);
+  const avg=all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):0;
+  const stats=[['','전체 구성원',people.length,'명'],['52','52시간 초과',count(52),'명'],['62','62시간 이상',count(62),'명']].map(([k,l,n,u])=>`<button class="sc-stat ${k&&n?'t'+k:''}" data-chart-filter="${k}" aria-pressed="${String(filter||'')===k}"><span>${l}</span><strong>${n}<small>${u}</small></strong><i><b style="width:${pct(n,people.length)}%"></b></i></button>`).join('')+`<div class="sc-stat"><span>평균 주 근무</span><strong>${Math.floor(avg/60)}<small>시간${avg%60?' '+avg%60+'분':''}</small></strong><i><b style="width:${Math.min(100,avg/37.2)}%"></b></i></div>`;
   const legend=['52시간 이하','52시간 초과~62시간 미만','62시간 이상'];
   const dist=[...weeks].sort(([a],[b])=>a.localeCompare(b,'ko',{numeric:true})).map(([date,nums])=>`<div class="sc-dist"><small>${esc(date)}</small><div>${nums.map((v,i)=>v?`<span class="band${i}" style="flex:${v}" title="${legend[i]} ${v}명">${v}</span>`:'').join('')}</div></div>`).join('');
-  return `<section class="sc"><h2>${Number(month.slice(5))}월 합계</h2><div class="sc-stats">${stats}</div><small class="sc-note">월 내 한 주라도 초과한 인원 · 52시간 초과자에 62시간 이상자 포함</small>${dist?`<article class="sc-card sc-distribution"><b>주차별 근무시간 분포</b><div class="sc-key">${legend.map((l,i)=>`<span><i class="band${i}"></i>${l}</span>`).join('')}</div>${dist}</article>`:''}<div class="sc-cards">${cards||'<p>해당 구성원이 없습니다.</p>'}</div></section>`;
+  return `<section class="sc"><div class="sc-top"><div><div class="sc-stats">${stats}</div><small class="sc-note">한 달 중 한 주라도 넘은 인원 · 52시간 초과에 62시간 이상 포함</small></div><article class="sc-card sc-distribution"><b>주차별 근무시간 분포</b><div class="sc-key">${legend.map((l,i)=>`<span><i class="band${i}"></i>${l}</span>`).join('')}</div>${dist||'<p class="muted">기록 없음</p>'}</article></div><div class="sc-cards">${cards||'<p>해당 구성원이 없습니다.</p>'}</div></section>`;
 }
