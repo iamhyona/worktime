@@ -152,8 +152,8 @@ header { position:sticky; top:0; z-index:10; background:var(--bg); padding:calc(
 [hidden]{display:none!important}.hd small{font-size:12px;color:var(--sub)}
 </style>
 <link rel="stylesheet" href="monthly-charts.css?v=6">
-<script src="monthly-charts.js?v=2"></script>
-</head>
+<script src="monthly-charts.js?v=3"></script>
+<link rel="stylesheet" href="member-tree.css?v=1"><script src="member-tree.js?v=1"></script></head>
 <body>
 <div id="app"><div class="ld">불러오는 중…</div></div>
 <div class="dim" id="dim"></div>
@@ -215,21 +215,31 @@ function shell(inner) {
   var me = S.me, T = teamsOf(), P = people(), f = S.who ? P.filter(function (x) { return x.id === S.who; })[0] : null;
   var h = '<header><div class="hd"><b>근무표</b><small>예시 데이터</small>' + (f && f.url ? '<a class="ib" href="' + esc(f.url) + '" target="_blank" rel="noopener" aria-label="시트 열기">' + IC_SH + '</a>' : '') +
     '<button class="ib" id="rf" aria-label="동기화">' + IC_RF + '</button><a class="ib" href="./?staff=1" aria-label="실제 근무표 열기">' + IC_SH + '</a></div>';
-  if (me.admin && T.length > 1) h += '<div class="tabs" id="tT">' + [ALL].concat(T).map(function (t) { return '<button data-t="' + esc(t) + '" class="' + (t === S.team ? 'on' : '') + '">' + esc(t) + '</button>'; }).join('') + '</div>';
-  h += '<div class="tabs" id="tP"><button data-p="" class="' + (S.who ? '' : 'on') + '">' + (S.team === ALL ? '모두 보기' : '팀 전체') + '</button>' + P.slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name), 'ko'); }).map(function (p) { return '<button data-p="' + p.id + '" class="' + (p.id === S.who ? 'on' : '') + '">' + esc(p.name) + '</button>'; }).join('') + '</div></header>';
+  h+='</header><div class="tree-layout">'+memberTree(roster,S.team,S.who,true,true,esc);
   var cal = S.view === 'c';
   h += '<div class="wrap"><div class="mon"><b>' + (S.ym === today().slice(0, 7) ? today().replace(/-/g, '.') + ' <small style="font-size:15px;color:var(--mute);font-weight:700">' + WK[wd(today())] + '</small>' : S.ym.replace('-', '.')) + '</b>' +
     '<span class="seg" id="mSeg"><button data-m="w" class="' + (cal ? '' : 'on') + '">주별</button><button data-m="c" class="' + (cal ? 'on' : '') + '">캘린더</button></span>' +
     '<button id="mP" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><button id="mN" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' + inner + '</div>';
-  $('#app').innerHTML = h;
+  $('#app').innerHTML = h+'</div>';
   $('#rf').onclick = function () { S.cache = {}; S.teamCache = {}; render(); toast('새로 불러왔어요'); };
 
-  $$('#tT button').forEach(function (b) { b.onclick = function () { S.team = b.dataset.t; S.who = ''; render(); }; });
-  $$('#tP button').forEach(function (b) { b.onclick = function () { S.who = b.dataset.p; if (!S.who) { S.view = 'w';  } window.scrollTo(0, 0); render(); }; });
+  $$('[data-tree-team]').forEach(b=>b.onclick=()=>{S.team=b.dataset.treeTeam;S.who=b.dataset.treePerson;S.view=S.who?'c':'w';S.chartFilter='';render()});
+  $('[data-action="roster"]').onclick=manageDemo;
   var mv = function (n) { ymMove(n); render(); };
   $('#mP').onclick = function () { mv(-1); };
   $('#mN').onclick = function () { mv(1); };
   $$('#mSeg button').forEach(function (b) { b.onclick = function () { S.view = b.dataset.m;  render(); }; });
+}
+function manageDemo(){
+ const d=document.createElement('dialog');d.className='demo-manage';
+ const teamOptions=[...new Set(['디자인1팀','디자인2팀',...roster.map(p=>p.team)])].map(t=>`<option>${esc(t)}</option>`).join('');
+ d.innerHTML=`<form><h3>구성원 관리</h3><small>예시 명단 · 현재 화면에서만 적용</small><label>구성원 <select name="id"><option value="">새 구성원</option>${roster.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.team)}</option>`).join('')}</select></label><label>이름 <input name="name" required maxlength="40"></label><label>팀 <select name="team">${teamOptions}</select></label><div><button type="submit">저장</button><button type="button" data-remove disabled>명단에서 제외</button><button type="button" data-close>닫기</button></div></form>`;
+ document.body.append(d);const form=d.querySelector('form'),id=form.elements.id,name=form.elements.name,team=form.elements.team,remove=form.querySelector('[data-remove]');
+ id.onchange=()=>{const p=roster.find(p=>p.id===id.value);name.value=p?.name||'';if(p)team.value=p.team;remove.disabled=!p};
+ function finish(){S.team=ALL;S.who='';S.view='w';S.cache={};S.teamCache={};d.close();render();}
+ form.onsubmit=e=>{e.preventDefault();if(!name.value.trim())return;const p=roster.find(p=>p.id===id.value);if(p)Object.assign(p,{name:name.value.trim(),team:team.value});else roster.push({name:name.value.trim(),team:team.value,id:'demo'+crypto.randomUUID()});finish()};
+ remove.onclick=()=>{const i=roster.findIndex(p=>p.id===id.value);if(i>=0){roster.splice(i,1);finish()}};
+ form.querySelector('[data-close]').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();
 }
 function sortedPeople() { return people().slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name), 'ko'); }); }
 function render() {
@@ -307,13 +317,13 @@ function renderCal() {
         return '<div class="cwk">' + w.days.map(function (x, k) {
           if (!x.d) return '<span class="cd blank"></span>';
           var dw = wd(x.d), oth = x.d.slice(0, 7) !== S.ym, e = !(x.i || x.o);
-          var hint='저녁 식사 '+(x.dn||0)+'분 · 야근 사유 '+(x.rs||'미기록');
-          return '<button title="'+esc(hint)+'" class="cd' + (x.d === t ? ' today' : '') + (oth ? ' oth' : '') + (dw === 0 || dw === 6 ? ' we' : '') + (e ? ' off' : '') + '" data-w="' + wi + '" data-k="' + k + '">' +
-            '<em>' + (+x.d.slice(8)) + '</em>' + (e ? '<i>–</i>' : '<i>' + (hm(x.i) || '–') + '</i><i class="o">' + (hm(x.o) || '–') + '</i>') + (x.rs || x.dn ? '<span class="cal-hint">'+esc((x.dn||0)+'분 · '+(x.rs||'사유 미기록'))+'</span>' : '') + '</button>';
+          var hint='저녁 식사 '+(x.dn||0)+'분\n야근 사유 '+(x.rs||'미기록');
+          return '<button data-day-tip="'+esc(hint)+'" class="cd' + (x.d === t ? ' today' : '') + (oth ? ' oth' : '') + (dw === 0 || dw === 6 ? ' we' : '') + (e ? ' off' : '') + '" data-w="' + wi + '" data-k="' + k + '">' +
+            '<em>' + (+x.d.slice(8)) + '</em>' + (e ? '<i>–</i>' : '<i>' + (hm(x.i) || '–') + '</i><i class="o">' + (hm(x.o) || '–') + '</i>') + '</button>';
         }).join('') + '</div><div class="cwt">' + (w.tot && hours(w.tot) ? '<span class="wk' + (hours(w.tot) >= 62 ? ' over' : hours(w.tot) > 52 ? ' warn' : '') + '">주 ' + esc(fmtH(w.tot)) + '</span>' : '') + '</div>';
       }).join('') + '</div>';
   }
-  h += '<p class="note">칸마다 위가 출근, 아래가 퇴근 시각이에요. 날짜를 누르면 식사시간과 야근 사유를 확인할 수 있어요.</p>';
+  h += '<p class="note">칸마다 위가 출근, 아래가 퇴근 시각이에요. 날짜에 마우스를 올리면 저녁 식사시간과 야근 사유가 표시됩니다.</p>';
   shell(h);
   $$('.cd[data-w]').forEach(function (b) { b.onclick = function () { openEd(d, +b.dataset.w, +b.dataset.k); }; });
 }
