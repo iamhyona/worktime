@@ -2,7 +2,7 @@
 (function(){
   try{sessionStorage.setItem('wt:review','demo');}catch(_){}
   const TEAMS=['1팀','2팀','3팀','4팀','5팀','6팀','비주얼기획','IP팀'];
-  const NAMES={};TEAMS.forEach((t,i)=>NAMES[t]=Array.from({length:2+i%3},(_,j)=>'구성원 '+String.fromCharCode(65+i*3+j)));
+  let c=0;const NAMES={};TEAMS.forEach((t,i)=>NAMES[t]=Array.from({length:2+i%3},()=>'구성원 '+String.fromCharCode(65+c++)));
   const files=[];let n=0;TEAMS.forEach(t=>NAMES[t].forEach(name=>files.push({id:'p'+(n++),team:t,name,url:'https://docs.google.com/spreadsheets/d/demo'})));
   const pad=v=>String(v).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   const rnd=s=>{let x=Math.sin(s)*10000;return x-Math.floor(x);};
