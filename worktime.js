@@ -102,11 +102,6 @@ function weeklyMeter(total) {
 }
 const personButton=(p)=>`<button class="person-link" data-person="${esc(p.id)}">${esc(p.name)}</button>`;
 function marks(appr=[]) { return `<span class="marks" aria-label="부서장 ${appr[0]?'완료':'대기'}, 본부장 ${appr[1]?'완료':'대기'}, 인사팀 ${appr[2]?'완료':'대기'}">${['부서','본부','인사'].map((n,i)=>`<span class="${appr[i]?'on':''}">${n}</span>`).join('')}</span>`; }
-function teamMetrics(records) {
-  const list=records.flatMap(p=>p.weeks||[]);
-  const counts={red:list.filter(w=>tier(w.tot)==='red').length,amber:list.filter(w=>tier(w.tot)==='amber').length};
-  return `<div class="metrics">${[['','조회 구성원',records.length,'명','선택한 범위'],['amber','52시간 초과',counts.amber,'건','62시간 이하'],['red','62시간 초과',counts.red,'건','주간 근무시간']].map(([tone,label,value,unit,note])=>`<button type="button" class="metric ${tone}" data-tier="${tone}" aria-pressed="${state.filter===tone}"><div class="label">${label}</div><div class="number">${value}<small> ${unit}</small></div><small>${note}</small></button>`).join('')}</div>`;
-}
 async function weeks(alive) {
   if (state.person) {
     const d=await getMonth(state.person,state.ym); if(!alive())return;
@@ -119,14 +114,15 @@ async function weeks(alive) {
     return;
   }
   const ts=await getTeams(state.team==='전체'?teams():[state.team],state.ym); if(!alive())return;
-  const records=ts.flatMap(t=>t.people||[]);
-  const dates=[...new Set(records.flatMap(p=>(p.weeks||[]).map(weekStart)).filter(Boolean))].sort();
-  const starts=dates.length?dates:[''];
-  put(teamMetrics(records)+`<div class="legend"><span class="tag amber">52시간 초과 · 62시간 이하</span><span class="tag red">62시간 초과</span><span>선택한 월 시트의 주간 합계</span></div>`+ts.map(t=>{
-    const rows=(t.people||[]).filter(p=>!state.filter||(p.weeks||[]).some(w=>tier(w.tot)===state.filter));
-    if(!rows.length) return '';
-    return panel(esc(t.team),`<div class="safe-scroll"><table class="team-table"><thead><tr><th>이름</th>${starts.map(x=>`<th>${x?shortDate(x)+'~':'주간 기록'}</th>`).join('')}<th>결재</th></tr></thead><tbody>${rows.map(p=>`<tr><th scope="row">${personButton(p)}</th>${p.err||!p.weeks?.length?`<td class="muted" colspan="${Math.max(1,starts.length)}">${p.err?'읽기 실패':'월 근무표 탭 없음'}</td>`:starts.map(date=>{const w=p.weeks.find(x=>weekStart(x)===date);return `<td class="heat ${tier(w?.tot)} ${w?.tot?'':'empty-cell'}"><span class="value num">${w?.tot?duration(w.tot):'—'}<span class="heat-meter" aria-hidden="true"><i style="--worked:${Math.max(0,Math.min(100,minutes(w?.tot || 0)/48))}%"></i></span></span></td>`;}).join('')}<td>${marks(p.appr || [])}</td></tr>`).join('')}</tbody></table></div>`,`<small class="muted">${rows.length}명</small>`);
-  }).join('')+(!ts.some(t=>(t.people||[]).some(p=>!state.filter||(p.weeks||[]).some(w=>tier(w.tot)===state.filter)))?empty('해당하는 구성원이 없습니다.') : ''));
+  const records=ts.flatMap(t=>(t.people||[]).map(p=>({...p,team:t.team})));
+  const draw=()=>put(scheduleCharts(records,state.ym,state.filter,esc,minutes));
+  draw();
+  await mapLimit(records.filter(p=>!p.err && p.weeks?.length && !p.weeks.some(w=>w.days?.length)),4,async p=>{
+    if(!alive())return;
+    const detail=await getMonth(p.id,state.ym);
+    if(detail.ym===state.ym && detail.weeks?.length)p.weeks=detail.weeks;
+  });
+  if(alive())draw();
 }
 function reasonItems(x) {
   if (Array.isArray(x.reasons)) return x.reasons.filter(v=>String(v.text||'').trim());
@@ -160,7 +156,9 @@ async function calendar(alive) {
     const d=await personDays(state.person,ym);if(!alive())return;
     const grid=calendarGrid(ym,date=>{
       const hit=d.get(date), x=hit?.x;
-      return `<button class="day ${x?.i||x?.o?'':'off'} ${date===now?'today':''} ${x&&reasonItems(x).length?'has-reason':''}" ${hit?`data-edit="${date}" data-source="${esc(hit.s.ym)}"`:'disabled'} aria-label="${dateLabel(date)}${x?.w?', 실 근무 '+duration(x.w):''}"><time datetime="${date}">${+date.slice(8)}</time>${x?.i||x?.o?`<span class="io num">${esc(time(x.i)||'—')}<span class="dash">–</span><span class="out">${esc(time(x.o)||'—')}</span></span><small>${x.w?duration(x.w):'시간 미입력'}</small>`:'<small class="dash">—</small>'}</button>`;
+      const reason=x?reasonItems(x).map(r=>r.text).join(' · '):'';
+      const hint=x ? '저녁 식사 '+(+x.dn||0)+'분 · 야근 사유 '+(reason||'미기록') : '';
+      return `<button title="${esc(hint)}" class="day ${x?.i||x?.o?'':'off'} ${date===now?'today':''} ${x&&reasonItems(x).length?'has-reason':''}" ${hit?`data-edit="${date}" data-source="${esc(hit.s.ym)}"`:'disabled'} aria-label="${dateLabel(date)}${x?.w?', 실 근무 '+duration(x.w):''}"><time datetime="${date}">${+date.slice(8)}</time>${x?.i||x?.o?`<span class="io num">${esc(time(x.i)||'—')}<span class="dash">–</span><span class="out">${esc(time(x.o)||'—')}</span></span><small>${x.w?duration(x.w):'시간 미입력'}</small>${+x.dn||reason?`<span class="cal-hint">${esc(hint)}</span>`:''}`:'<small class="dash">—</small>'}</button>`;
     });
     put(panel('출근 · 퇴근 · 실 근무',grid,'<small class="muted">• 야근 사유 있음</small>')+renderReasonList([...d.values()].filter(({x})=>reasonItems(x).length).map(({x,s})=>({x,s,p:selected()})),true));
     return;
@@ -178,7 +176,7 @@ async function calendar(alive) {
     return dayMap([await getMonth(p.id,src)],ym).get(day);
   });
   if(!alive())return;
-  $('#day-detail').innerHTML=panel(dateLabel(day),roster.length?`<div class="safe-scroll"><table class="person-table"><thead><tr><th>이름</th><th>팀</th><th>출근</th><th>퇴근</th><th>실 근무</th><th>야근 사유</th></tr></thead><tbody>${roster.map((p,i)=>{const r=output[i],hit=r.value,x=hit?.x;return `<tr><td>${personButton(p)}</td><td>${esc(p.team)}</td>${r.error?'<td colspan="4" class="alert">읽기 실패</td>':`<td class="num">${esc(time(x?.i)||'—')}</td><td class="num">${esc(time(x?.o)||'—')}</td><td>${x?.w?duration(x.w):'—'}</td><td>${x&&reasonItems(x).length?`<button class="person-link" data-edit="${day}" data-id="${esc(p.id)}" data-source="${esc(hit.s.ym)}">보기</button>`:'—'}</td>`}</tr>`;}).join('')}</tbody></table></div>`:empty('표시할 구성원이 없습니다.'));
+  $('#day-detail').innerHTML=panel(dateLabel(day),roster.length?`<div class="safe-scroll"><table class="person-table"><thead><tr><th>이름</th><th>팀</th><th>출근</th><th>퇴근</th><th>실 근무</th><th>저녁 식사</th><th>야근 사유</th></tr></thead><tbody>${roster.map((p,i)=>{const r=output[i],hit=r.value,x=hit?.x;return `<tr><td>${personButton(p)}</td><td>${esc(p.team)}</td>${r.error?'<td colspan="5" class="alert">읽기 실패</td>':`<td class="num">${esc(time(x?.i)||'—')}</td><td class="num">${esc(time(x?.o)||'—')}</td><td>${x?.w?duration(x.w):'—'}</td><td>${x?(+x.dn||0)+'분':'—'}</td><td>${x&&reasonItems(x).length?`<button class="person-link" data-edit="${day}" data-id="${esc(p.id)}" data-source="${esc(hit.s.ym)}">${esc(reasonItems(x).map(r=>r.text).join(' · '))}</button>`:'—'}</td>`}</tr>`;}).join('')}</tbody></table></div>`:empty('표시할 구성원이 없습니다.'));
 }
 function renderReasonList(entries,personal=false) {
   const list=entries.slice().sort((a,b)=>b.x.d.localeCompare(a.x.d)||collator.compare(a.p.name,b.p.name));
@@ -293,6 +291,8 @@ document.addEventListener('click',e=>{
   const run=async()=>{
     if(b.dataset.team!==undefined){state.team=b.dataset.team;state.person='';state.filter='';return render();}
     if(b.dataset.scopePerson!==undefined){state.person=b.dataset.scopePerson;state.filter='';return render();}
+    if(b.hasAttribute('data-chart-filter')){state.filter=b.dataset.chartFilter;return render();}
+    if(b.dataset.chartPerson){state.person=b.dataset.chartPerson;state.view='calendar';return render();}
     if(b.dataset.action)return action(b.dataset.action,b);
     if(b.dataset.view){state.view=b.dataset.view;return render();}
     if(b.dataset.person){const p=files().find(x=>x.id===b.dataset.person);if(!p)return;state.person=p.id;state.team=['전체',p.team].includes(state.team)?state.team:p.team;state.view='calendar';return render();}
