@@ -40,7 +40,7 @@ const getMonth = (id,ym) => cache(`p:${id}:${ym}`,()=>call('appWtGet',id,ym));
 const getTeams = (teams,ym) => Promise.all(teams.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym))));
 function notify(msg) { const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(notify.timer); notify.timer=setTimeout(()=>t.hidden=true,3400); }
 function loginScreen(message='') {
-  app.innerHTML=`<main class="panel login-card"><h1>${reviewMode?'근무표 결재':'디자인본부 근무표'}</h1><p>${reviewMode?'지정된 Google 계정으로 로그인해 주세요.':'근무표 비밀번호를 입력해 주세요.'}</p>${reviewMode?'<div id="google-signin"></div><a class="alt" href="./">근무 현황 열기</a>':'<form id="login"><label><span class="sr-only">근무표 비밀번호</span><input required type="password" autocomplete="current-password" id="pin" placeholder="근무표 비밀번호"></label><button class="btn primary" type="submit">접속</button></form><a class="alt" href="?review=1">본부장 · 인사팀 결재</a>'}<p id="login-msg" class="alert" role="alert">${esc(message)}</p></main>`;
+  app.innerHTML=`<main class="panel login-card"><h1>${new URLSearchParams(location.search).get('review')==='1'?'근무표 결재':'디자인본부 근무표'}</h1><p>${reviewMode?'지정된 Google 계정으로 로그인해 주세요.':'근무표 비밀번호를 입력해 주세요.'}</p>${reviewMode?'<div id="google-signin"></div><a class="alt" href="?login=pin">근무표 비밀번호로 접속</a>':'<form id="login"><label><span class="sr-only">근무표 비밀번호</span><input required type="password" autocomplete="current-password" id="pin" placeholder="근무표 비밀번호"></label><button class="btn primary" type="submit">접속</button></form><a class="alt" href="?review=1">본부장 · 인사팀 결재</a>'}<p id="login-msg" class="alert" role="alert">${esc(message)}</p></main>`;
   if (!reviewMode) {
     $('#login').onsubmit=async e=>{e.preventDefault(); e.submitter.disabled=true; await login($('#pin').value.trim());};
     return;
@@ -62,7 +62,7 @@ function loginScreen(message='') {
 async function login(pin) {
   try {
     const me=await rpc('appWtLogin',pin,state.ym);
-    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view=reviewMode?'review':'weeks';
+    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view=reviewMode && new URLSearchParams(location.search).get('review')==='1'?'review':'weeks';
     if (reviewMode) reviewToken(pin); else saved('wt:pin',pin);
     render();
   } catch (e) { if (reviewMode) reviewToken(''); loginScreen(e.message); }
