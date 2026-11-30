@@ -1,11 +1,15 @@
 /* 팀 펼침 상태는 화면을 다시 그려도 유지 (다른 팀 눌러도 열린 팀은 그대로) */
 window.wtTreeOpen = window.wtTreeOpen || new Set();
+/* 팀장 (메뉴·목록 맨 위) — 2026-11-30 실장님 확인 필요: 2·3·5·IP팀은 계정 철자로 추정 */
+window.WT_LEADERS = {'1팀':'차희원','2팀':'최은지','3팀':'김나린','4팀':'박현아','5팀':'지영현','IP팀':'한현경'};
+const isLeader=(p)=>WT_LEADERS[p.team]===p.name;
+const leaderFirst=(L)=>L.slice().sort((a,b)=>(isLeader(b)-isLeader(a))||a.name.localeCompare(b.name,'ko'));
 function memberTree(list,team,person,admin,manage,esc){
  const groups=[...new Set(list.map(p=>p.team))];
  const chev='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>';
- const row=(t,p,label)=>`<button data-tree-team="${esc(t)}" data-tree-person="${esc(p)}" aria-pressed="${p?person===p:!person&&team===t}">${esc(label)}</button>`;
+ const row=(t,p,label,lead)=>`<button data-tree-team="${esc(t)}" data-tree-person="${esc(p)}" aria-pressed="${p?person===p:!person&&team===t}">${esc(label)}${lead?'<small class="lead">팀장</small>':''}</button>`;
  groups.forEach(t=>{ if(list.some(p=>p.id===person&&p.team===t)||(groups.length===1)) wtTreeOpen.add(t); });
- return `<button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b><button type="button" class="tree-home" data-action="dash" aria-pressed="${team==='__dash'}" data-tip="근무표 대시보드">근무표</button><button class="tree-close ib" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b>${admin?`<div class="tree-all">${row('전체','','디자인본부 전체')}</div>`:''}${groups.map(t=>`<details data-team="${esc(t)}" ${wtTreeOpen.has(t)?'open':''}><summary class="tree-team" data-tree-toggle="${esc(t)}" aria-pressed="${!person&&team===t}"><span>${esc(t)}</span>${chev}</summary><div>${list.filter(p=>p.team===t).map(p=>row(t,p.id,p.name)).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>구성원 관리</button>':''}</nav></aside>`;
+ return `<button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b><button type="button" class="tree-home" data-action="dash" aria-pressed="${team==='__dash'}" data-tip="근무표 대시보드">근무표</button><button class="tree-close ib" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b>${admin?`<div class="tree-all">${row('전체','','디자인본부 전체')}</div>`:''}${groups.map(t=>`<details data-team="${esc(t)}" ${wtTreeOpen.has(t)?'open':''}><summary class="tree-team" data-tree-toggle="${esc(t)}" aria-pressed="${!person&&team===t}"><span>${esc(t)}</span>${chev}</summary><div>${leaderFirst(list.filter(p=>p.team===t)).map(p=>row(t,p.id,p.name,isLeader(p))).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>구성원 관리</button>':''}</nav></aside>`;
 }
 function enableDayTooltip(){
  let tip,active;
