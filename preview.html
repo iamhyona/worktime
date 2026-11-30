@@ -151,8 +151,8 @@ header { position:sticky; top:0; z-index:10; background:var(--bg); padding:calc(
 .toast { position:fixed; left:50%; bottom:calc(30px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:rgba(25,31,40,.92); color:#fff; padding:11px 16px; border-radius:12px; font-size:14px; z-index:60; display:none; white-space:nowrap; }
 [hidden]{display:none!important}.hd small{font-size:12px;color:var(--sub)}
 </style>
-<link rel="stylesheet" href="monthly-charts.css?v=1">
-<script src="monthly-charts.js?v=1"></script>
+<link rel="stylesheet" href="monthly-charts.css?v=2">
+<script src="monthly-charts.js?v=2"></script>
 </head>
 <body>
 <div id="app"><div class="ld">불러오는 중…</div></div>
@@ -241,12 +241,12 @@ function dAdd(d, n) { var a = d.split('-'), x = new Date(+a[0], a[1] - 1, +a[2] 
 function fmtH(t) { var m = String(t || '').match(/(\d+)시간\s*(\d+)?/); if (!m) return t || ''; var mm = +(m[2] || 0); return m[1] + 'h' + (mm ? pad(mm) : ''); }
 function pillFor(tot, over) {
   var h = hours(tot), o = hours(over);
-  return '<span class="pill' + (o > 0 ? ' over' : h > 48 ? ' warn' : '') + '">' + (tot ? tot.replace('시간', 'h ').replace('분', 'm').replace(' 00m', '') : '–') + '</span>';
+  return '<span class="pill' + (h >= 62 ? ' over' : h > 52 ? ' warn' : '') + '">' + (tot ? tot.replace('시간', 'h ').replace('분', 'm').replace(' 00m', '') : '–') + '</span>';
 }
 function wkCell(w) {
   if (!w || !w.tot || !hours(w.tot)) return '<span class="wk no">–</span>';
   var h = hours(w.tot), o = hours(w.over);
-  return '<span class="wk' + (o > 0 ? ' over' : h > 48 ? ' warn' : '') + '">' + esc(fmtH(w.tot)) + '</span>';
+  return '<span class="wk' + (h >= 62 ? ' over' : h > 52 ? ' warn' : '') + '">' + esc(fmtH(w.tot)) + '</span>';
 }
 /* 출퇴근: 오늘 기록, 없으면 이번 달 가장 최근 근무일 */
 function lastIO(d) {
@@ -310,7 +310,7 @@ function renderCal() {
           var hint='저녁 식사 '+(x.dn||0)+'분 · 야근 사유 '+(x.rs||'미기록');
           return '<button title="'+esc(hint)+'" class="cd' + (x.d === t ? ' today' : '') + (oth ? ' oth' : '') + (dw === 0 || dw === 6 ? ' we' : '') + (e ? ' off' : '') + '" data-w="' + wi + '" data-k="' + k + '">' +
             '<em>' + (+x.d.slice(8)) + '</em>' + (e ? '<i>–</i>' : '<i>' + (hm(x.i) || '–') + '</i><i class="o">' + (hm(x.o) || '–') + '</i>') + (x.rs || x.dn ? '<span class="cal-hint">'+esc((x.dn||0)+'분 · '+(x.rs||'사유 미기록'))+'</span>' : '') + '</button>';
-        }).join('') + '</div><div class="cwt">' + (w.tot && hours(w.tot) ? '<span class="wk' + (hours(w.over) > 0 ? ' over' : hours(w.tot) > 48 ? ' warn' : '') + '">주 ' + esc(fmtH(w.tot)) + '</span>' : '') + '</div>';
+        }).join('') + '</div><div class="cwt">' + (w.tot && hours(w.tot) ? '<span class="wk' + (hours(w.tot) >= 62 ? ' over' : hours(w.tot) > 52 ? ' warn' : '') + '">주 ' + esc(fmtH(w.tot)) + '</span>' : '') + '</div>';
       }).join('') + '</div>';
   }
   h += '<p class="note">칸마다 위가 출근, 아래가 퇴근 시각이에요. 날짜를 누르면 식사시간과 야근 사유를 확인할 수 있어요.</p>';
