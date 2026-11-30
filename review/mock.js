@@ -21,10 +21,10 @@
     return {weeks,appr:[k%2===0,k%3===0,false]};
   }
   const api={
-    appWtLogin:()=>({admin:true,review:'',reviewEnabled:true,teams:TEAMS,team:'',files}),
+    appWtLogin:()=>({admin:true,review:'',email:'admin@example.com',reviewEnabled:true,teams:TEAMS,team:'',files}),
     appWtGet:(p,id,ym)=>{const f=files.find(x=>x.id===id);const d=month(id,ym);return {id,team:f.team,name:f.name,ym,months:[ym],weeks:d.weeks,appr:d.appr};},
     appWtTeam:(p,team,ym)=>({team,ym,people:files.filter(f=>f.team===team).map(f=>{const d=month(f.id,ym);return {id:f.id,name:f.name,weeks:d.weeks.map(w=>({d:w.days.find(x=>x.d).d,tot:w.tot})),appr:d.appr};})}),
-    appWtV2:(p,op,arg)=>{if(op==='status')return {people:files.filter(f=>!arg.team||f.team===arg.team).map(f=>{const k=+f.id.slice(1);return {id:f.id,team:f.team,name:f.name,excluded:false,missing:false,department:k%2===0,director:k%3===0,directorBy:k%3===0?(k%2?'director2@example.com':'director1@example.com'):'',hr:false};})};throw new Error('검수 페이지에서는 저장하지 않습니다');},
+    appWtV2:(p,op,arg)=>{if(op==='status')return {people:files.filter(f=>!arg.team||f.team===arg.team).map(f=>{const k=+f.id.slice(1);return {id:f.id,team:f.team,name:f.name,excluded:false,missing:false,department:k%2===0,director:k%3===0,departmentBy:k%2===0?'leader@example.com':'',directorBy:k%3===0?(k%2?'director2@example.com':'director1@example.com'):'',hr:false};})};if(op==='approveTeam')return {done:['예시'],skip:[]};if(op==='approve')return {saved:true};throw new Error('검수 페이지에서는 저장하지 않습니다');},
   };
   const real=window.fetch.bind(window);
   window.fetch=async(url,opt)=>{if(String(url)!==window.worktimeApi)return real(url,opt);const b=JSON.parse(opt.body);await new Promise(r=>setTimeout(r,120));try{return new Response(JSON.stringify({ok:true,data:api[b.api](...b.args)}));}catch(e){return new Response(JSON.stringify({ok:false,error:e.message}));}};
