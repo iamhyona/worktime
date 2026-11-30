@@ -19,10 +19,8 @@ const collator = new Intl.Collator('ko', {numeric:true});
 const app = $('#app');
 const modal = $('#modal');
 const state = {ym:now.slice(0,7),team:'전체',person:'',view:'weeks',filter:'',date:now,me:null,credential:'',revision:0,cache:new Map()};
-const reviewMode = window.worktimeReview;
-function saved(k,v) { try { if (v===undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k,v); else localStorage.removeItem(k); } catch (_) {} return ''; }
+const reviewPage = new URLSearchParams(location.search).get('review') === '1';
 function reviewToken(v) { try { if (v===undefined) return sessionStorage.getItem('wt:review') || ''; if (v) sessionStorage.setItem('wt:review',v); else sessionStorage.removeItem('wt:review'); } catch (_) {} return ''; }
-function legacyPin() { return saved('wt:pin') || (document.cookie.match(/(?:^|; )wt_pin=([^;]*)/)?.[1] ? decodeURIComponent(document.cookie.match(/(?:^|; )wt_pin=([^;]*)/)[1]) : ''); }
 async function rpc(api,...args) {
   const response = await fetch(window.worktimeApi, {method:'POST',body:JSON.stringify({api,args})});
   if (!response.ok) throw new Error('서버에 연결하지 못했습니다.');
@@ -40,11 +38,7 @@ const getMonth = (id,ym) => cache(`p:${id}:${ym}`,()=>call('appWtGet',id,ym));
 const getTeams = (teams,ym) => Promise.all(teams.map(t=>cache(`t:${t}:${ym}`,()=>call('appWtTeam',t,ym))));
 function notify(msg) { const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(notify.timer); notify.timer=setTimeout(()=>t.hidden=true,3400); }
 function loginScreen(message='') {
-  app.innerHTML=`<main class="panel login-card"><h1>${new URLSearchParams(location.search).get('review')==='1'?'근무표 결재':'디자인본부 근무표'}</h1><p>${reviewMode?'지정된 Google 계정으로 로그인해 주세요.':'근무표 비밀번호를 입력해 주세요.'}</p>${reviewMode?'<div id="google-signin"></div><a class="alt" href="?login=pin">근무표 비밀번호로 접속</a>':'<form id="login"><label><span class="sr-only">근무표 비밀번호</span><input required type="password" autocomplete="current-password" id="pin" placeholder="근무표 비밀번호"></label><button class="btn primary" type="submit">접속</button></form><a class="alt" href="?review=1">본부장 · 인사팀 결재</a>'}<p id="login-msg" class="alert" role="alert">${esc(message)}</p></main>`;
-  if (!reviewMode) {
-    $('#login').onsubmit=async e=>{e.preventDefault(); e.submitter.disabled=true; await login($('#pin').value.trim());};
-    return;
-  }
+  app.innerHTML=`<main class="panel login-card"><h1>${reviewPage?'근무표 결재':'디자인본부 근무표'}</h1><p>지정된 Google 계정으로 로그인해 주세요.</p><div id="google-signin"></div><p id="login-msg" class="alert" role="alert">${esc(message)}</p></main>`;
   const signin=()=>{
     if (!window.google?.accounts?.id || !$('#google-signin')) return;
     google.accounts.id.initialize({client_id:'796915285398-n9gvmtacfb6schg9je2bknmlkgt4jkao.apps.googleusercontent.com',callback:async ({credential})=>{
@@ -62,14 +56,14 @@ function loginScreen(message='') {
 async function login(pin) {
   try {
     const me=await rpc('appWtLogin',pin,state.ym);
-    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view=reviewMode && new URLSearchParams(location.search).get('review')==='1'?'review':'weeks';
-    if (reviewMode) reviewToken(pin); else saved('wt:pin',pin);
+    state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view=reviewPage?'review':'weeks';
+    reviewToken(pin);
     render();
-  } catch (e) { if (reviewMode) reviewToken(''); loginScreen(e.message); }
+  } catch (e) { reviewToken(''); loginScreen(e.message); }
 }
 function signOut() {
   state.revision++; state.me=null; state.credential=''; state.cache.clear();
-  if (reviewMode) reviewToken(''); else { saved('wt:pin',''); document.cookie='wt_pin=; path=/worktime; max-age=0; SameSite=Lax; Secure'; }
+  reviewToken('');
   loginScreen();
 }
 const files=()=>state.me?.files || [];
@@ -82,7 +76,7 @@ const btn=(name,label,cls='')=>`<button type="button" class="btn ${cls}" data-ac
 function shell() {
   const p=selected();
   const extra=state.me.admin?views:views.slice(0,3);
-  app.innerHTML=`<header class="top"><div class="top-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>디자인본부 근무표</strong><small>${state.me.review==='hr'?'인사팀 결재':state.me.review==='director'?'본부장 결재':'근무 기록'}</small></div></div><div class="top-actions">${!reviewMode?'<a href="?review=1">결재 계정 로그인</a>':''}<button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div></div></header>
+  app.innerHTML=`<header class="top"><div class="top-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>디자인본부 근무표</strong><small>${state.me.review==='hr'?'인사팀 결재':state.me.review==='director'?'본부장 결재':'근무 기록'}</small></div></div><div class="top-actions"><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div></div></header>
   <main class="frame"><div class="heading"><div><h1>${monthLabel(state.ym)} 근무표</h1><p>${p?`${esc(p.team)} · ${esc(p.name)}`:state.team==='전체'?'디자인본부 전체':esc(state.team)}</p></div><div class="month-nav"><button data-action="back" aria-label="이전 달">‹</button><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"><button data-action="next" aria-label="다음 달">›</button></div></div>
   <div class="filters">${state.me.admin?`<label><span>팀</span><select id="team">${option('전체','전체 팀',state.team)}${teams().map(t=>option(t,t,state.team)).join('')}</select></label>`:''}<label><span>구성원</span><select id="person">${option('','전체 구성원',state.person)}${people().map(f=>option(f.id,state.team==='전체'?`${f.name} · ${f.team}`:f.name,state.person)).join('')}</select></label><div class="actions">${p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">원본 시트 ↗</a>`:''}${state.me.admin&&!state.me.review?btn('roster','구성원 관리'):''}</div></div>
   <nav class="tabs" aria-label="보기 방식">${extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')}</nav><div id="content" aria-live="polite"></div></main>`;
@@ -328,5 +322,5 @@ app.addEventListener('change',e=>{
   if(el.id==='team'){state.team=el.value;state.person='';state.filter='';render();}
   if(el.id==='person'){state.person=el.value;state.filter='';render();}
 });
-const credential=reviewMode?reviewToken():legacyPin();
+const credential=reviewToken();
 if(credential)login(credential);else loginScreen();
