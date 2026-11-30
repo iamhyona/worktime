@@ -108,13 +108,14 @@ function shell() {
   <header class="top"><button type="button" class="ib tree-launch" aria-controls="schedule-navigation" aria-expanded="false" aria-label="메뉴" data-tip="메뉴">${svg('menu')}</button><div class="scope"><h1>${scope}</h1>${p?`<small>${esc(p.team)}</small>`:''}${roleName?`<small class="role">${esc(roleName)}</small>`:''}</div><div class="top-actions">${sheet}${iconBtn('refresh','refresh','새로고침')}${iconBtn('logout','logout','로그아웃')}</div></header>
   <div class="bar"><div class="month-nav"><button type="button" class="ib sm" data-action="back" aria-label="이전 달" data-tip="이전 달">${svg('prev')}</button><label class="ym"><span>${ymShort(state.ym)}</span><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"></label><button type="button" class="ib sm" data-action="next" aria-label="다음 달" data-tip="다음 달">${svg('next')}</button>${state.ym!==now.slice(0,7)?'<button type="button" class="chip" data-action="today">오늘</button>':''}</div></div>
   ${state.view==='dash'?'':`<nav class="tabs" aria-label="보기 방식">`}${state.view==='dash'?'':extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')+'</nav>'}<div id="appr"></div><div id="content" aria-live="polite"></div></main></div>`;
+  if(state.view==='dash'){$('.tree-home')?.setAttribute('aria-pressed','true');document.querySelectorAll('.tree-all [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));}
   const mi=$('#month'); mi?.parentElement.addEventListener('click',e=>{if(e.target!==mi){try{mi.showPicker();}catch(_){mi.focus();}}});
 }
 function panel(title,body,extra='') { return `<section class="panel"><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`; }
 const WAIT_MSG='근무표 데이터가 많아 처음 불러올 때 약 1분 정도 걸려요.<br>창을 닫거나 다른 곳으로 이동하지 말고 잠시만 기다려 주세요.';
 const loading=(s)=>`<div class="loading wait"><span class="spin" aria-hidden="true"></span><p>${s||'불러오는 중…'}</p><small>${WAIT_MSG}</small></div>`;
 const empty=(s)=>`<p class="empty">${esc(s)}</p>`;
-const put=(body)=>{$('#content').innerHTML=body;};
+const put=(body)=>{const ap=$('#appr'),ct=$('#content');if(ap&&ct.contains(ap))ct.before(ap);ct.innerHTML=body;};
 function render() {
   if (!state.me) return;
   const rev=++state.revision;
