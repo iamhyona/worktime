@@ -60,7 +60,7 @@ function loginScreen(message='') {
       try { const r=await rpc('appWtReviewLogin',credential); await login(r.token); }
       catch (e) { $('#login-msg').textContent=e.message; }
     }});
-    google.accounts.id.renderButton($('#google-signin'),{theme:'outline',size:'large',text:'signin_with',locale:'ko'});
+    google.accounts.id.renderButton($('#google-signin'),{theme:'outline',size:'large',shape:'pill',text:'signin_with',logo_alignment:'center',width:280,locale:'ko'});
   };
   if (window.google?.accounts?.id) signin();
   else {
