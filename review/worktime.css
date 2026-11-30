@@ -288,7 +288,7 @@ dialog .actions{margin:12px 0}
 .icon-tip{position:fixed;z-index:100000;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;font-weight:600;line-height:1;padding:7px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.15)}
 .appr{display:flex;flex-wrap:wrap;gap:10px;margin:-8px 0 16px}
 .stamp-card{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:12px;padding:8px 10px 8px 14px}
-.stamp-title{font-size:14px;font-weight:800;min-width:40px;white-space:nowrap}
+.stamp-title{font-size:14px;font-weight:800;width:68px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 table.stamp{border-collapse:collapse;table-layout:fixed}
 table.stamp th{width:52px;height:22px;font-size:11px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:var(--soft);padding:0}
 table.stamp td{width:52px;height:44px;border:1px solid var(--line);padding:0;text-align:center;vertical-align:middle}
