@@ -77,9 +77,9 @@ function shell() {
   const p=selected();
   const extra=state.me.admin?views:views.slice(0,3);
   app.innerHTML=`<header class="top"><div class="top-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>디자인본부 근무표</strong><small>${state.me.review==='hr'?'인사팀 결재':state.me.review==='director'?'본부장 결재':'근무 기록'}</small></div></div><div class="top-actions"><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div></div></header>
-  <main class="frame"><div class="heading"><div><h1>${monthLabel(state.ym)} 근무표</h1><p>${p?`${esc(p.team)} · ${esc(p.name)}`:state.team==='전체'?'디자인본부 전체':esc(state.team)}</p></div><div class="month-nav"><button data-action="back" aria-label="이전 달">‹</button><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"><button data-action="next" aria-label="다음 달">›</button></div></div>
-  <div class="filters"><div class="scope-filters">${state.me.admin?`<div class="scope-row" role="group" aria-label="팀">${['전체',...teams()].map(t=>`<button data-team="${esc(t)}" aria-pressed="${state.team===t}">${esc(t)}</button>`).join('')}</div>`:''}<div class="scope-row" role="group" aria-label="구성원"><button data-scope-person="" aria-pressed="${!state.person}">모두 보기</button>${people().map(p=>`<button data-scope-person="${esc(p.id)}" aria-pressed="${p.id===state.person}">${esc(p.name)}</button>`).join('')}</div></div><div class="actions">${p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">원본 시트 ↗</a>`:''}${state.me.admin&&!state.me.review?btn('roster','구성원 관리'):''}</div></div>
-  <nav class="tabs" aria-label="보기 방식">${extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')}</nav><div id="content" aria-live="polite"></div></main>`;
+  <div class="tree-layout">${memberTree(state.me.admin?files():people(),state.team,state.person,state.me.admin,state.me.admin&&!state.me.review,esc)}<main class="frame"><div class="heading"><div><h1>${monthLabel(state.ym)} 근무표</h1><p>${p?`${esc(p.team)} · ${esc(p.name)}`:state.team==='전체'?'디자인본부 전체':esc(state.team)}</p></div><div class="month-nav"><button data-action="back" aria-label="이전 달">‹</button><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"><button data-action="next" aria-label="다음 달">›</button></div></div>
+  <div class="filters"><div class="actions">${p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">원본 시트 ↗</a>`:''}</div></div>
+  <nav class="tabs" aria-label="보기 방식">${extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')}</nav><div id="content" aria-live="polite"></div></main></div>`;
 }
 function panel(title,body,extra='') { return `<section class="panel"><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`; }
 const loading=(s='불러오는 중…')=>`<p class="loading">${s}</p>`;
@@ -157,8 +157,8 @@ async function calendar(alive) {
     const grid=calendarGrid(ym,date=>{
       const hit=d.get(date), x=hit?.x;
       const reason=x?reasonItems(x).map(r=>r.text).join(' · '):'';
-      const hint=x ? '저녁 식사 '+(+x.dn||0)+'분 · 야근 사유 '+(reason||'미기록') : '';
-      return `<button title="${esc(hint)}" class="day ${x?.i||x?.o?'':'off'} ${date===now?'today':''} ${x&&reasonItems(x).length?'has-reason':''}" ${hit?`data-edit="${date}" data-source="${esc(hit.s.ym)}"`:'disabled'} aria-label="${dateLabel(date)}${x?.w?', 실 근무 '+duration(x.w):''}"><time datetime="${date}">${+date.slice(8)}</time>${x?.i||x?.o?`<span class="io num">${esc(time(x.i)||'—')}<span class="dash">–</span><span class="out">${esc(time(x.o)||'—')}</span></span><small>${x.w?duration(x.w):'시간 미입력'}</small>${+x.dn||reason?`<span class="cal-hint">${esc(hint)}</span>`:''}`:'<small class="dash">—</small>'}</button>`;
+      const hint=x ? '저녁 식사 '+(+x.dn||0)+'분\n야근 사유 '+(reason||'미기록') : '';
+      return `<button data-day-tip="${esc(hint)}" class="day ${x?.i||x?.o?'':'off'} ${date===now?'today':''} ${x&&reasonItems(x).length?'has-reason':''}" ${hit?`data-edit="${date}" data-source="${esc(hit.s.ym)}"`:'disabled'} aria-label="${dateLabel(date)}${x?.w?', 실 근무 '+duration(x.w):''}"><time datetime="${date}">${+date.slice(8)}</time>${x?.i||x?.o?`<span class="io num">${esc(time(x.i)||'—')}<span class="dash">–</span><span class="out">${esc(time(x.o)||'—')}</span></span><small>${x.w?duration(x.w):'시간 미입력'}</small>`:'<small class="dash">—</small>'}</button>`;
     });
     put(panel('출근 · 퇴근 · 실 근무',grid,'<small class="muted">• 야근 사유 있음</small>')+renderReasonList([...d.values()].filter(({x})=>reasonItems(x).length).map(({x,s})=>({x,s,p:selected()})),true));
     return;
@@ -289,6 +289,7 @@ async function action(name,button) {
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const run=async()=>{
+    if(b.dataset.treeTeam!==undefined){state.team=b.dataset.treeTeam;state.person=b.dataset.treePerson;state.filter='';state.view=state.person?'calendar':'weeks';return render();}
     if(b.dataset.team!==undefined){state.team=b.dataset.team;state.person='';state.filter='';return render();}
     if(b.dataset.scopePerson!==undefined){state.person=b.dataset.scopePerson;state.filter='';return render();}
     if(b.hasAttribute('data-chart-filter')){state.filter=b.dataset.chartFilter;return render();}
