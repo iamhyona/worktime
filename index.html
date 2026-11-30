@@ -5,7 +5,7 @@
 <script>
   const entry = new URLSearchParams(location.search);
   if (entry.get('staff') !== '1' && entry.get('review') !== '1') {
-    location.replace('./preview.html?v=graphs');
+    location.replace('./preview.html?v=bands');
   }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,9 +16,9 @@
 <script>
   window.worktimeApi = 'https://script.google.com/macros/s/AKfycbzpvNlxuCa95ZxGvg8N4SiPqmsPzyYx_n9ikhmdRlIng7VzWzks_WS6DDyviPXsfoaO/exec';
 </script>
-<script src="worktime.js?v=7" defer></script>
-<link rel="stylesheet" href="monthly-charts.css?v=1">
-<script src="monthly-charts.js?v=1"></script>
+<script src="worktime.js?v=8" defer></script>
+<link rel="stylesheet" href="monthly-charts.css?v=2">
+<script src="monthly-charts.js?v=2"></script>
 </head>
 <body>
 <div id="app"><p class="loading">근무표를 불러오는 중…</p></div>
