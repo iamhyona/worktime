@@ -69,6 +69,7 @@ function loginScreen(message='') {
   }
 }
 async function login(pin,kind='google') {
+  app.innerHTML=`<main class="panel login-card">${loading('로그인 확인 중…')}</main>`;
   try {
     const me=await rpc('appWtLogin',pin,state.ym);
     state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view='weeks';
@@ -108,7 +109,8 @@ function shell() {
   const mi=$('#month'); mi?.parentElement.addEventListener('click',e=>{if(e.target!==mi){try{mi.showPicker();}catch(_){mi.focus();}}});
 }
 function panel(title,body,extra='') { return `<section class="panel"><div class="section-head"><h2>${title}</h2>${extra}</div>${body}</section>`; }
-const loading=(s='불러오는 중…')=>`<p class="loading">${s}</p>`;
+const WAIT_MSG='근무표 데이터가 많아 처음 불러올 때 약 1분 정도 걸려요.<br>창을 닫거나 다른 곳으로 이동하지 말고 잠시만 기다려 주세요.';
+const loading=(s)=>`<div class="loading wait"><span class="spin" aria-hidden="true"></span><p>${s||'불러오는 중…'}</p><small>${WAIT_MSG}</small></div>`;
 const empty=(s)=>`<p class="empty">${esc(s)}</p>`;
 const put=(body)=>{$('#content').innerHTML=body;};
 function render() {

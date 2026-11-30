@@ -318,3 +318,8 @@ dialog:has(.rs){width:min(100% - 32px,680px)}
 .login-card{text-align:center}
 .login-card #google-signin{display:flex;justify-content:center}
 .login-card #login-msg{text-align:center}
+.loading.wait{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px 16px;text-align:center}
+.loading.wait p{color:var(--ink);font-weight:700}
+.loading.wait small{color:var(--mute);line-height:1.6}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ink);animation:wtspin .8s linear infinite}
+@keyframes wtspin{to{transform:rotate(360deg)}}
