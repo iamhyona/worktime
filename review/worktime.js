@@ -312,16 +312,18 @@ function dialog(title,body,submitLabel,submit) {
   if(!modal.open)modal.showModal();
   if(submit)$('#dialog-form').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;const er=modal.querySelector('.form-error');er.hidden=true;try{await submit(new FormData(e.currentTarget));}catch(ex){er.textContent=ex.message;er.hidden=false;}finally{b.disabled=false;}};
 }
-const ALL_TEAMS=['1팀','2팀','3팀','4팀','5팀','6팀','비주얼기획','IP팀'];
+const ALL_TEAMS_DEFAULT=['1팀','2팀','3팀','4팀','5팀','6팀','비주얼기획','IP팀'];
+const allTeams=()=>state.me?.allTeams?.length?state.me.allTeams:(state.me?.teams?.length?state.me.teams:ALL_TEAMS_DEFAULT);
 let rosterYm='';
 const rosterOpen=new Set();
 function rosterDialog() {
   rosterYm=rosterYm||state.ym;
-  const mine=role()==='leader'?[state.me.team]:(state.me.teams?.length?state.me.teams:ALL_TEAMS);
+  const mine=role()==='leader'?[state.me.team]:allTeams();
   if(!rosterOpen.size)rosterOpen.add(role()==='leader'?state.me.team:(state.team!=='전체'?state.team:mine[0]));
-  const opts=(cur)=>ALL_TEAMS.map(t=>`<option value="${esc(t)}"${t===cur?' selected':''}>${esc(t)}</option>`).join('');
-  const sec=mine.map(t=>{const L=leaderFirst(files().filter(f=>f.team===t));return `<details class="rs" data-rs="${esc(t)}" ${rosterOpen.has(t)?'open':''}><summary><b>${esc(t)}</b><small>${L.length}명</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${isLeader(f)?'<small class="lead">팀장</small>':''}${sheetLink(f.id)}</span><label class="rs-move" data-tip="팀 이동">${svg('move')}<select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀 이동">${opts(f.team)}</select></label><button type="button" class="pb" data-roster-out="${esc(f.id)}" data-tip="반영 월부터 목록에서 빠짐 · 이전 달 기록 유지">${svg('out')}퇴사</button><button type="button" class="pb danger" data-roster-del="${esc(f.id)}" data-tip="모든 달에서 빠짐 · 시트 파일은 보관">${svg('trash')}삭제</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="이름 입력 후 추가 (근무표 시트 자동 생성)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></details>`;}).join('');
-  dialog('구성원 관리',`<div class="rs-top"><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></div>${sec}`);
+  const opts=(cur)=>allTeams().map(t=>`<option value="${esc(t)}"${t===cur?' selected':''}>${esc(t)}</option>`).join('');
+  const sec=mine.map(t=>{const L=leaderFirst(files().filter(f=>f.team===t));return `<details class="rs" data-rs="${esc(t)}" ${rosterOpen.has(t)?'open':''}><summary><b>${esc(t)}</b><small>${L.length}명</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${isLeader(f)?'<small class="lead">팀장</small>':''}${sheetLink(f.id)}</span><label class="rs-move" data-tip="팀 이동">${svg('move')}<select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀 이동">${opts(f.team)}</select></label><button type="button" class="pb" data-roster-out="${esc(f.id)}" data-tip="반영 월부터 목록에서 빠짐 · 이전 달 기록 유지">${svg('out')}퇴사</button><button type="button" class="pb danger" data-roster-del="${esc(f.id)}" data-tip="모든 달에서 빠짐 · 시트 파일은 보관">${svg('trash')}삭제</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="새 구성원 이름"><input name="email" type="email" placeholder="지메일 주소 (시트 편집 권한)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></details>`;}).join('');
+  const teamMgr=isFull()?`<details class="rs tm" ${rosterOpen.has('__team')?'open':''} data-rs="__team"><summary><b>팀 관리</b><small>추가 · 이름 변경 · 삭제</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${allTeams().map(t=>{const n=files().filter(f=>f.team===t).length;return `<div class="tm-row"><input value="${esc(t)}" data-team-old="${esc(t)}" aria-label="${esc(t)} 이름"><button type="button" class="pb" data-team-rename="${esc(t)}" data-tip="입력한 이름으로 바꾸기">${svg('move')}이름 변경</button><button type="button" class="pb danger" data-team-del="${esc(t)}" ${n?'disabled':''} data-tip="${n?'구성원이 있으면 삭제할 수 없어요':'팀 삭제'}">${svg('trash')}삭제</button></div>`;}).join('')}<div class="rs-add one"><input id="team-new" maxlength="20" placeholder="새 팀 이름"><button class="btn sm primary" type="button" data-team-add>팀 추가</button></div></details>`:'';
+  dialog('구성원 관리',`<div class="rs-top"><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></div>${sec}${teamMgr}`);
   $('#roster-ym').onchange=e=>{rosterYm=e.target.value;};
   modal.querySelectorAll('details.rs').forEach(d=>d.addEventListener('toggle',()=>{d.open?rosterOpen.add(d.dataset.rs):rosterOpen.delete(d.dataset.rs);}));
 }
@@ -339,13 +341,25 @@ document.addEventListener('change',async e=>{
   catch(err){notify(err.message);sel.value=f.team;sel.disabled=false;}
 });
 async function rosterAdd(box){
-  const name=box.querySelector('[name=name]').value.trim(), url='', btn=box.querySelector('button');
+  const name=box.querySelector('[name=name]').value.trim(), email=box.querySelector('[name=email]').value.trim(), url='', btn=box.querySelector('button');
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){notify('지메일 주소를 확인해 주세요.');return;}
   if(!name){notify('이름을 적어 주세요.');return;}
   btn.disabled=true;
-  try{await rosterRun({name,team:box.dataset.rosterAdd,url},`${name}님을 ${box.dataset.rosterAdd}에 추가했습니다.`);}
+  try{await rosterRun({name,email,team:box.dataset.rosterAdd,url},`${name}님을 ${box.dataset.rosterAdd}에 추가했습니다${email?' · '+email+' 편집 권한':''}.`);}
   catch(err){notify(err.message);btn.disabled=false;}
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-roster-addbtn]');if(b)rosterAdd(b.closest('[data-roster-add]'));});
+async function teamOp(arg,msg,btn){
+  if(btn)btn.disabled=true;
+  try{ await ops('team',{ym:state.ym,...arg}); state.cache.clear(); state.me=await call('appWtLogin',state.ym); if(arg.act==='rename'&&state.team===arg.name)state.team=arg.to; notify(msg); render(); rosterOpen.add('__team'); rosterDialog(); }
+  catch(err){ notify(err.message); if(btn)btn.disabled=false; }
+}
+document.addEventListener('click',e=>{
+  const add=e.target.closest?.('[data-team-add]'), ren=e.target.closest?.('[data-team-rename]'), del=e.target.closest?.('[data-team-del]');
+  if(add){const to=$('#team-new').value.trim(); if(!to){notify('팀 이름을 적어 주세요.');return;} teamOp({act:'add',to},`${to}을(를) 추가했습니다.`,add);}
+  if(ren){const name=ren.dataset.teamRename, to=ren.parentElement.querySelector('input').value.trim(); if(!to||to===name){notify('바꿀 이름을 입력칸에 적어 주세요.');return;} teamOp({act:'rename',name,to},`${name} → ${to} 이름을 바꿨습니다.`,ren);}
+  if(del){const name=del.dataset.teamDel; if(!del.dataset.sure){del.dataset.sure='1';del.classList.add('confirm');notify(`한 번 더 누르면 ${name}이(가) 삭제됩니다.`);setTimeout(()=>{if(del.isConnected){delete del.dataset.sure;del.classList.remove('confirm');}},4000);return;} teamOp({act:'delete',name},`${name}을(를) 삭제했습니다.`,del);}
+});
 document.addEventListener('keydown',e=>{const box=e.target.closest?.('[data-roster-add]');if(box&&e.key==='Enter'){e.preventDefault();rosterAdd(box);}});
 document.addEventListener('click',async e=>{
   const out=e.target.closest?.('[data-roster-out]'), del=e.target.closest?.('[data-roster-del]'); const b=out||del; if(!b)return;

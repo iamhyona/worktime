@@ -323,7 +323,8 @@ dialog .actions{margin:12px 0}
 .rs-row .rs-team{height:30px;padding:0 6px;font-size:13px}
 .ib.danger{color:var(--red)}
 .ib.confirm{background:var(--red);color:#fff}
-.rs-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:4px 4px 12px}
+.rs-add{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) auto;gap:6px;margin:4px 4px 12px}
+.rs-add.one{grid-template-columns:minmax(0,1fr) auto}
 .rs-add input{height:32px;font-size:13px}
 dialog:has(.rs){width:min(100% - 32px,440px)}
 @media(max-width:640px){
@@ -408,3 +409,7 @@ dialog:has(.rs){width:min(100% - 32px,440px)}
 .pb.danger:hover{border-color:var(--red)}
 .pb.confirm{background:var(--red);border-color:var(--red);color:#fff}
 dialog:has(.rs){width:min(100% - 32px,500px)}
+.tm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:3px 4px}
+.tm-row input{height:30px;font-size:13px;font-weight:700}
+.pb:disabled{opacity:.35;cursor:default}
+@media(max-width:640px){.rs-add{grid-template-columns:1fr auto}.rs-add input[name=email]{grid-column:1/-1;order:3}}
