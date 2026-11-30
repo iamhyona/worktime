@@ -314,3 +314,4 @@ dialog:has(.rs){width:min(100% - 32px,680px)}
   .rs-add{grid-template-columns:1fr auto}
   .rs-add input[name=url]{grid-column:1/-1;order:3}
 }
+.appr-row.all{border-bottom:1px solid var(--soft);padding-bottom:8px;margin-bottom:2px}

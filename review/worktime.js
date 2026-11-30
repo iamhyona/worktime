@@ -240,7 +240,9 @@ async function apprStrip(alive) {
       box.innerHTML=`<div class="appr"><div class="appr-row"><b>${esc(p.name)}</b>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':COLS.map(([c,l])=>`<span class="grp"><span class="st ${p[c]?'on':''}">${l} ${p[c]?'완료':'대기'}</span>${cols.includes(c)&&!(c==='hr'&&!p.director)?apprBtn(c,l,`data-approval="${esc(p.id)}"`,p[c]):''}</span>`).join('')}</div></div>`;
       return;
     }
-    box.innerHTML=`<div class="appr">${data.map((d,i)=>{const t=tl[i],L=d.people.filter(p=>!p.missing),n=L.length;
+    const allL=data.flatMap(d=>d.people.filter(p=>!p.missing)), allN=allL.length;
+    const allRow=state.team==='전체'&&isFull()&&tl.length>1?`<div class="appr-row all"><b>전체</b>${COLS.map(([c,l])=>{const k=allL.filter(p=>p[c]).length,all=allN>0&&k===allN;return `<span class="grp"><span class="st ${all?'on':''}">${l} ${k}/${allN}</span>${cols.includes(c)&&allN&&c!=='hr'?apprBtn(c,l,'data-approve-all="1"',all):''}</span>`;}).join('')}</div>`:'';
+    box.innerHTML=`<div class="appr">${allRow}${data.map((d,i)=>{const t=tl[i],L=d.people.filter(p=>!p.missing),n=L.length;
       return `<div class="appr-row"><b>${esc(t)}</b>${COLS.map(([c,l])=>{const k=L.filter(p=>p[c]).length,all=n>0&&k===n;return `<span class="grp"><span class="st ${all?'on':''}">${l} ${k}/${n}</span>${cols.includes(c)&&n&&c!=='hr'?apprBtn(c,l,`data-approve-team="${esc(t)}"`,all):''}</span>`;}).join('')}</div>`;}).join('')}</div>`;
   } catch(e){ if(alive())box.innerHTML=`<div class="appr"><span class="alert">${esc(e.message)}</span></div>`; }
 }
@@ -267,7 +269,7 @@ function rosterDialog() {
   rosterYm=rosterYm||state.ym;
   const mine=role()==='leader'?[state.me.team]:(state.me.teams?.length?state.me.teams:ALL_TEAMS);
   const opts=(cur)=>ALL_TEAMS.map(t=>`<option value="${esc(t)}"${t===cur?' selected':''}>${esc(t)}</option>`).join('');
-  const sec=mine.map(t=>{const L=files().filter(f=>f.team===t);return `<section class="rs"><h3>${esc(t)} <small>${L.length}명</small></h3>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${sheetLink(f.id)}</span><select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀">${opts(f.team)}</select><button type="button" class="btn sm" data-roster-out="${esc(f.id)}">퇴사</button><button type="button" class="btn sm danger" data-roster-del="${esc(f.id)}">삭제</button></div>`).join('')}<form class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="새 구성원 이름" required><input name="url" type="url" placeholder="기존 근무표 링크 (없으면 새로 만듦)"><button class="btn sm primary" type="submit">추가</button></form></section>`;}).join('');
+  const sec=mine.map(t=>{const L=files().filter(f=>f.team===t);return `<section class="rs"><h3>${esc(t)} <small>${L.length}명</small></h3>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${sheetLink(f.id)}</span><select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀">${opts(f.team)}</select><button type="button" class="btn sm" data-roster-out="${esc(f.id)}">퇴사</button><button type="button" class="btn sm danger" data-roster-del="${esc(f.id)}">삭제</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="새 구성원 이름"><input name="url" type="url" placeholder="기존 근무표 링크 (없으면 새로 만듦)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></section>`;}).join('');
   dialog('구성원 관리',`<div class="rs-top"><label><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></label><p class="dialog-sub">팀을 바꾸면 바로 이동 · 퇴사는 반영 월부터 목록에서 빠지고 이전 달 기록은 남음 · 삭제는 모든 달에서 빠짐(시트 파일은 그대로)</p></div>${sec}`);
   $('#roster-ym').onchange=e=>{rosterYm=e.target.value;};
 }
@@ -284,13 +286,15 @@ document.addEventListener('change',async e=>{
   try{await rosterRun({id:f.id,team:sel.value},`${f.name}님을 ${sel.value}(으)로 옮겼습니다 (${(rosterYm||state.ym).slice(2).replace('-','.')}부터).`);}
   catch(err){notify(err.message);sel.value=f.team;sel.disabled=false;}
 });
-document.addEventListener('submit',async e=>{
-  const fm=e.target.closest?.('[data-roster-add]'); if(!fm)return; e.preventDefault();
-  const d=new FormData(fm), name=String(d.get('name')||'').trim(); if(!name)return;
-  fm.querySelector('button').disabled=true;
-  try{await rosterRun({name,team:fm.dataset.rosterAdd,url:String(d.get('url')||'').trim()},`${name}님을 ${fm.dataset.rosterAdd}에 추가했습니다.`);}
-  catch(err){notify(err.message);fm.querySelector('button').disabled=false;}
-});
+async function rosterAdd(box){
+  const name=box.querySelector('[name=name]').value.trim(), url=box.querySelector('[name=url]').value.trim(), btn=box.querySelector('button');
+  if(!name){notify('이름을 적어 주세요.');return;}
+  btn.disabled=true;
+  try{await rosterRun({name,team:box.dataset.rosterAdd,url},`${name}님을 ${box.dataset.rosterAdd}에 추가했습니다.`);}
+  catch(err){notify(err.message);btn.disabled=false;}
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-roster-addbtn]');if(b)rosterAdd(b.closest('[data-roster-add]'));});
+document.addEventListener('keydown',e=>{const box=e.target.closest?.('[data-roster-add]');if(box&&e.key==='Enter'){e.preventDefault();rosterAdd(box);}});
 document.addEventListener('click',async e=>{
   const out=e.target.closest?.('[data-roster-out]'), del=e.target.closest?.('[data-roster-del]'); const b=out||del; if(!b)return;
   const f=files().find(x=>x.id===(b.dataset.rosterOut||b.dataset.rosterDel)); if(!f)return;
@@ -372,6 +376,15 @@ document.addEventListener('click',e=>{
     if(b.dataset.tier!==undefined){state.filter=b.dataset.tier;return render();}
     if(b.dataset.date){state.date=b.dataset.date;return render();}
     if(b.dataset.edit)return editDay(b.dataset.id||state.person,b.dataset.edit,b.dataset.source);
+    if(b.dataset.approveAll){
+      const value=b.dataset.value==='1', col=b.dataset.col, label=COLS.find(x=>x[0]===col)[1];
+      b.disabled=true; let n=0; const skip=[];
+      try{ for(const t of teams()){ notify(`${t} ${label} ${value?'결재':'취소'} 중…`); const r=await ops('approveTeam',{ym:state.ym,team:t,col,value}); n+=r.done.length; skip.push(...r.skip); }
+        notify(`전체 ${label} ${value?'결재':'취소'} ${n}명${skip.length?' · 제외 '+skip.join(', '):''}`); }
+      catch(e){notify(e.message);}
+      [...state.cache.keys()].filter(k=>k.startsWith('status:')).forEach(k=>state.cache.delete(k));
+      render(); return;
+    }
     if(b.dataset.approval||b.dataset.approveTeam){
       const value=b.dataset.value==='1', col=b.dataset.col, ym=state.ym, label=COLS.find(x=>x[0]===col)[1];
       b.disabled=true;
