@@ -74,7 +74,7 @@ async function login(pin,kind='google') {
     state.credential=pin; state.me=me; state.team=me.admin?'전체':me.team; state.view='weeks';
     if (kind==='pin') saved('wt:pin',pin); else reviewToken(pin);
     render();
-  } catch (e) { if (kind==='pin') saved('wt:pin',''); else reviewToken(''); loginScreen(e.message); }
+  } catch (e) { if (kind==='pin') saved('wt:pin',''); else reviewToken(''); loginScreen(/^wtr1\./.test(pin)?e.message:''); }
 }
 function signOut() {
   state.revision++; state.me=null; state.credential=''; state.cache.clear();

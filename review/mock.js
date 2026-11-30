@@ -1,6 +1,6 @@
 /* 검수용 예시 데이터 — 실제 서버에 연결하지 않음 */
 (function(){
-  try{sessionStorage.setItem('wt:review','demo');}catch(_){}
+  try{sessionStorage.setItem('wt:review','demo');addEventListener('load',()=>{try{sessionStorage.removeItem('wt:review');}catch(_){}});}catch(_){}
   const TEAMS=['1팀','2팀','3팀','4팀','5팀','6팀','비주얼기획','IP팀'];
   let c=0;const NAMES={};TEAMS.forEach((t,i)=>NAMES[t]=Array.from({length:2+i%3},()=>'구성원 '+String.fromCharCode(65+c++)));
   const files=[];let n=0;TEAMS.forEach(t=>NAMES[t].forEach(name=>files.push({id:'p'+(n++),team:t,name,url:'https://docs.google.com/spreadsheets/d/demo'})));
