@@ -264,7 +264,7 @@ function lineSteps(cells,attrs,titleText,mini){
     const dot=x.all?CHECK:(x.n>1?`<span>${x.k}/${x.n}</span>`:'');
     const node=x.can?`<button type="button" class="dot ${state}" ${attrs} data-col="${c}" data-value="${x.all?'0':'1'}" data-tip="${esc(titleText)} ${l} ${x.all?'결재 취소':'결재하기'}">${dot}</button>`:`<span class="dot ${state}">${dot}</span>`;
     const link=i?`<i class="ln ${cells[COLS[i-1][0]].all&&x.all?'on':''}"></i>`:'';
-    return `${link}<div class="step">${node}<small>${l}</small>${x.by?`<em>${esc(x.by)}</em>`:''}</div>`;}).join('')}</div>`;
+    return `${link}<div class="step">${node}<small>${l}</small>${x.by?`<em>${esc(x.by)}</em>`:''}${x.at?`<time class="at">${esc(x.at)}</time>`:''}</div>`;}).join('')}</div>`;
 }
 function stampBox(title,cells,attrs){
   const t=title.replace(/<[^>]+>/g,''), done=COLS.filter(([c])=>cells[c].all).length;
@@ -276,10 +276,10 @@ async function apprStrip(alive) {
   try {
     const tl=scopeTeams(), data=await Promise.all(tl.map(statusOf)); if(!alive())return;
     const cols=myCols();
-    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length,names=[...new Set(L.filter(p=>p[c]).map(p=>p[c+'By']).filter(Boolean))];return [c,{n,k,all:n>0&&k===n,by:names.length===1?names[0]:names.length>1?names[0]+' 외':'',can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
+    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length,names=[...new Set(L.filter(p=>p[c]).map(p=>p[c+'By']).filter(Boolean))];return [c,{n,k,all:n>0&&k===n,by:names.length===1?names[0]:names.length>1?names[0]+' 외':'',at:(()=>{const ds=L.filter(p=>p[c]).map(p=>p[c+'At']).filter(Boolean).sort();return n>0&&k===n&&ds.length?ds.at(-1):'';})(),can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
     if(state.person){
       const p=data.flatMap(d=>d.people).find(x=>x.id===state.person); if(!p||p.missing){box.innerHTML='';return;}
-      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
+      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
       box.innerHTML=`<div class="appr open">${stampBox(esc(p.name),cells,`data-approval="${esc(p.id)}"`)}</div>`;
       return;
     }
@@ -300,7 +300,7 @@ async function review(alive) {
   const done=eligible.filter(p=>p.director).length;
   const canExport=isFull() && state.me.reviewEnabled && eligible.length>0 && done===eligible.length;
   const who=(e)=>e?` · ${esc(String(e).split('@')[0])}`:'';
-  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':lineSteps(Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}])),`data-approval="${esc(p.id)}"`,p.name,true)}</div></div>`).join('');
+  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':lineSteps(Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],by:p[c]?p[c+'By']:'',at:p[c]?p[c+'At']:'',can:cols.includes(c)&&!(c==='hr'&&!p.director)}])),`data-approval="${esc(p.id)}"`,p.name,true)}</div></div>`).join('');
   put((isFull()?panel('월 마감 · PDF',`${state.me.reviewEnabled?'':'<p class="alert">본부장 · 인사팀 계정 활성화 대기 중</p>'}<p>PDF 대상 중 본부장 결재 <strong>${done} / ${eligible.length}명</strong></p><p class="archive-note">각 구성원의 선택 월 구글시트 탭을 PDF로 저장합니다.</p><div class="actions archive-note"><button class="btn primary" data-action="export" ${canExport?'':'disabled'}>PDF ZIP 다운로드</button></div><p id="archive-status" class="muted" role="status"></p>`):'')+panel('구성원 결재',rows?`<div class="review-list">${rows}</div>`:empty('결재할 구성원이 없습니다.')));
 }
 function dialog(title,body,submitLabel,submit) {
