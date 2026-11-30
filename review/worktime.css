@@ -380,3 +380,16 @@ dialog:has(.rs){width:min(100% - 32px,440px)}
 .top5 strong.r1{color:#e07c86}.top5 strong.r2{color:var(--red)}
 @media(max-width:1023px){.dash-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.dash .sc-stats.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.tb{grid-template-columns:56px minmax(0,1fr) 78px;}.tb .to{display:none}}
+/* 야근 사유 카드 */
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
+.rc{border:1px solid var(--soft);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff}
+.rc:hover{border-color:var(--line);background:#fcfcfd}
+.rc header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rc time{font-weight:800;font-size:14px}
+.rc .who{display:inline-flex;align-items:center;gap:6px}
+.rc .who small{color:var(--mute);font-weight:600}
+.rc .io{margin-left:auto;font-size:12px;color:var(--mute)}
+.rc-body p{white-space:pre-line;overflow-wrap:anywhere;font-size:14px;line-height:1.55;color:var(--sub)}
+.rc-body p+p{margin-top:8px;padding-top:8px;border-top:1px dashed var(--soft)}
+.aline .step em{font-style:normal;font-size:11px;font-weight:700;color:var(--red);margin-top:-2px;white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
+.aline .step{min-height:64px}
