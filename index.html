@@ -5,7 +5,7 @@
 <script>
   const entry = new URLSearchParams(location.search);
   if (entry.get('staff') !== '1' && entry.get('review') !== '1') {
-    location.replace('./preview.html?v=tree');
+    location.replace('./preview.html?v=plysh-layout');
   }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,7 +19,7 @@
 <script src="worktime.js?v=9" defer></script>
 <link rel="stylesheet" href="monthly-charts.css?v=6">
 <script src="monthly-charts.js?v=3"></script>
-<link rel="stylesheet" href="member-tree.css?v=1"><script src="member-tree.js?v=1"></script></head>
+<link rel="stylesheet" href="member-tree.css?v=2"><script src="member-tree.js?v=2"></script></head>
 <body>
 <div id="app"><p class="loading">근무표를 불러오는 중…</p></div>
 <dialog id="modal"></dialog>
