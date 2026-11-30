@@ -1,9 +1,11 @@
+/* 팀 펼침 상태는 화면을 다시 그려도 유지 (다른 팀 눌러도 열린 팀은 그대로) */
+window.wtTreeOpen = window.wtTreeOpen || new Set();
 function memberTree(list,team,person,admin,manage,esc){
  const groups=[...new Set(list.map(p=>p.team))];
  const chev='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>';
  const row=(t,p,label)=>`<button data-tree-team="${esc(t)}" data-tree-person="${esc(p)}" aria-pressed="${p?person===p:!person&&team===t}">${esc(label)}</button>`;
- const openTeam=t=>(team===t)||list.some(p=>p.id===person&&p.team===t);
- return `<button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b>근무표<button class="tree-close ib" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b>${admin?`<div class="tree-all">${row('전체','','디자인본부 전체')}</div>`:''}${groups.map(t=>`<details ${openTeam(t)?'open':''}><summary>${row(t,'',t)}${chev}</summary><div>${list.filter(p=>p.team===t).map(p=>row(t,p.id,p.name)).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>구성원 관리</button>':''}</nav></aside>`;
+ groups.forEach(t=>{ if(list.some(p=>p.id===person&&p.team===t)||(groups.length===1)) wtTreeOpen.add(t); });
+ return `<button type="button" class="tree-shade" aria-label="메뉴 닫기"></button><aside class="member-tree" id="schedule-navigation"><nav aria-label="구성원 탐색"><b>근무표<button class="tree-close ib" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b>${admin?`<div class="tree-all">${row('전체','','디자인본부 전체')}</div>`:''}${groups.map(t=>`<details data-team="${esc(t)}" ${wtTreeOpen.has(t)?'open':''}><summary class="tree-team" data-tree-toggle="${esc(t)}" aria-pressed="${!person&&team===t}"><span>${esc(t)}</span>${chev}</summary><div>${list.filter(p=>p.team===t).map(p=>row(t,p.id,p.name)).join('')}</div></details>`).join('')}${manage?'<button data-action="roster" class="tree-manage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>구성원 관리</button>':''}</nav></aside>`;
 }
 function enableDayTooltip(){
  let tip,active;
@@ -31,10 +33,29 @@ function setTreeOpen(open) {
   else layout.querySelector('.tree-launch')?.focus();
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('summary [data-tree-team]'))e.preventDefault();
+  const sum=e.target.closest('summary[data-tree-toggle]');
+  if(sum){ e.preventDefault(); const d=sum.parentElement, t=sum.dataset.treeToggle;
+    if(d.open){ d.open=false; wtTreeOpen.delete(t); } else { d.open=true; wtTreeOpen.add(t); window.wtSelectTeam?.(t); }
+    return; }
   if(e.target.closest('.tree-launch'))setTreeOpen(true);
   else if(e.target.closest('.tree-shade,.tree-close'))setTreeOpen(false);
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.querySelector('.tree-open'))setTreeOpen(false);
 });
+
+/* 아이콘만 있는 단추: 마우스 올리면 이름 표시 (data-tip) */
+(function(){
+  let tip;
+  const hide=()=>{tip?.remove();tip=null;};
+  document.addEventListener('pointerover',e=>{
+    const el=e.target.closest?.('[data-tip]'); if(!el){hide();return;}
+    if(tip&&tip._el===el)return; hide();
+    tip=document.createElement('div');tip.className='icon-tip';tip.textContent=el.dataset.tip;tip._el=el;document.body.append(tip);
+    const r=el.getBoundingClientRect(),b=tip.getBoundingClientRect();
+    tip.style.left=Math.max(6,Math.min(r.left+r.width/2-b.width/2,innerWidth-b.width-6))+'px';
+    tip.style.top=(r.bottom+6+b.height<innerHeight?r.bottom+6:r.top-b.height-6)+'px';
+  });
+  document.addEventListener('pointerout',e=>{if(tip&&!tip._el.contains(e.relatedTarget))hide();});
+  addEventListener('scroll',hide,true);document.addEventListener('click',hide);
+})();

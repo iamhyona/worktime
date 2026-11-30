@@ -4,7 +4,7 @@ function workloadBar(value,scale,markers=[40,52,62]){
  return `<span class="sc-track">${fill}${markers.map(h=>`<b style="left:${100*h/scale}%"></b>`).join('')}</span>`;
 }
 /* Monthly workforce statistics, shared by live and preview screens. */
-function scheduleCharts(people,month,filter,esc,minutes) {
+function scheduleCharts(people,month,filter,esc,minutes,link=()=>'') {
   const values=p=>(p.weeks||[]).map(w=>typeof w.tot==='number'?w.tot:minutes(w.tot));
   const above=(p,h)=>!p.err&&values(p).some(v=>h===62?v>=3720:v>h*60);
   const count=h=>people.filter(p=>above(p,h)).length;
@@ -25,7 +25,7 @@ function scheduleCharts(people,month,filter,esc,minutes) {
     if(!rows.includes(p))return '';
 
 
-    return `<article class="sc-card"><header class="sc-head"><button data-chart-person="${esc(p.id)}">${esc(p.name)}</button><small>${esc(p.team||'')} · ${p.appr?.[2]?'인사팀 결재':p.appr?.[1]?'본부장 결재':p.appr?.[0]?'부서장 결재':'결재 대기'}</small></header>${p.err?'조회 실패':vals.some(v=>v>0)?`<div class="sc-sub">주별 근무시간 <small>기준선 40 · 52 · 62</small></div>${bars}`:'이번 달 기록 없음'}</article>`;
+    return `<article class="sc-card"><header class="sc-head"><span class="nm"><button data-chart-person="${esc(p.id)}">${esc(p.name)}</button>${link(p.id)}</span><small>${esc(p.team||'')} · ${p.appr?.[2]?'인사팀 결재':p.appr?.[1]?'본부장 결재':p.appr?.[0]?'부서장 결재':'결재 대기'}</small></header>${p.err?'조회 실패':vals.some(v=>v>0)?`<div class="sc-sub">주별 근무시간 <small>기준선 40 · 52 · 62</small></div>${bars}`:'이번 달 기록 없음'}</article>`;
   }).join('');
   const all=people.filter(p=>!p.err).flatMap(values).filter(v=>v>0);
   const avg=all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):0;
