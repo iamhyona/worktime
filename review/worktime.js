@@ -19,6 +19,8 @@ const ICON = {
   prev:'<path d="M14 6l-6 6 6 6"/>', next:'<path d="M10 6l6 6-6 6"/>',
   meal:'<path d="M7 3v8a2 2 0 0 0 2 2v8"/><path d="M11 3v8"/><path d="M17 3c-1.7 1-2.5 3-2.5 6s.8 4 2.5 4v8"/>',
   note:'<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
+  out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  trash:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
   users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c1.8.8 3 2.6 3 5"/>'
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
@@ -231,21 +233,31 @@ async function reasons(alive) {
 const statusOf=(team)=>cache(`status:${team}:${state.ym}`,()=>ops('status',{ym:state.ym,team}));
 const scopeTeams=()=>state.team==='전체'?teams():[state.team];
 function apprBtn(col,label,attrs,done){return `<button type="button" class="btn sm ${done?'':'primary'}" ${attrs} data-col="${col}" data-value="${done?'0':'1'}">${done?label+' 취소':label+' 결재'}</button>`;}
+/* 결재란: 위 칸 부서장·본부장·인사팀, 아래 칸 도장 (빈칸 누르면 결재, 도장 누르면 취소) */
+function stampBox(title,cells,attrs){
+  return `<div class="stamp-card"><div class="stamp-title">${title}</div><table class="stamp"><tr>${COLS.map(([,l])=>`<th>${l}</th>`).join('')}</tr><tr>${COLS.map(([c,l])=>{const x=cells[c],can=x.can;
+    const inner=x.all?`<span class="seal">결재</span>`:(x.n?`<span class="cnt">${x.k}/${x.n}</span>`:'<span class="cnt">—</span>');
+    return `<td>${can?`<button type="button" class="stamp-btn ${x.all?'done':''}" ${attrs} data-col="${c}" data-value="${x.all?'0':'1'}" data-tip="${esc(title.replace(/<[^>]+>/g,''))} ${l} ${x.all?'결재 취소':'결재하기'}">${inner}</button>`:inner}</td>`;}).join('')}</tr></table></div>`;
+}
 async function apprStrip(alive) {
   const box=$('#appr'); if(!box||!myCols().length)return;
   box.innerHTML='<div class="appr"><span class="muted">결재 상태 확인 중…</span></div>';
   try {
     const tl=scopeTeams(), data=await Promise.all(tl.map(statusOf)); if(!alive())return;
     const cols=myCols();
+    const cellsOf=(L,extraCan=()=>true)=>Object.fromEntries(COLS.map(([c])=>{const n=L.length,k=L.filter(p=>p[c]).length;return [c,{n,k,all:n>0&&k===n,can:cols.includes(c)&&n>0&&c!=='hr'&&extraCan(c)}];}));
     if(state.person){
-      const p=data.flatMap(d=>d.people).find(x=>x.id===state.person); if(!p){box.innerHTML='';return;}
-      box.innerHTML=`<div class="appr"><div class="appr-row"><b>${esc(p.name)}</b>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':COLS.map(([c,l])=>`<span class="grp"><span class="st ${p[c]?'on':''}">${l} ${p[c]?'완료':'대기'}</span>${cols.includes(c)&&!(c==='hr'&&!p.director)?apprBtn(c,l,`data-approval="${esc(p.id)}"`,p[c]):''}</span>`).join('')}</div></div>`;
+      const p=data.flatMap(d=>d.people).find(x=>x.id===state.person); if(!p||p.missing){box.innerHTML='';return;}
+      const cells=Object.fromEntries(COLS.map(([c])=>[c,{n:1,k:p[c]?1:0,all:!!p[c],can:cols.includes(c)&&!(c==='hr'&&!p.director)}]));
+      box.innerHTML=`<div class="appr open">${stampBox(esc(p.name),cells,`data-approval="${esc(p.id)}"`)}</div>`;
       return;
     }
-    const allL=data.flatMap(d=>d.people.filter(p=>!p.missing)), allN=allL.length;
-    const allRow=state.team==='전체'&&isFull()&&tl.length>1?`<div class="appr-row all"><b>전체</b>${COLS.map(([c,l])=>{const k=allL.filter(p=>p[c]).length,all=allN>0&&k===allN;return `<span class="grp"><span class="st ${all?'on':''}">${l} ${k}/${allN}</span>${cols.includes(c)&&allN&&c!=='hr'?apprBtn(c,l,'data-approve-all="1"',all):''}</span>`;}).join('')}</div>`:'';
-    box.innerHTML=`<div class="appr">${allRow}${data.map((d,i)=>{const t=tl[i],L=d.people.filter(p=>!p.missing),n=L.length;
-      return `<div class="appr-row"><b>${esc(t)}</b>${COLS.map(([c,l])=>{const k=L.filter(p=>p[c]).length,all=n>0&&k===n;return `<span class="grp"><span class="st ${all?'on':''}">${l} ${k}/${n}</span>${cols.includes(c)&&n&&c!=='hr'?apprBtn(c,l,`data-approve-team="${esc(t)}"`,all):''}</span>`;}).join('')}</div>`;}).join('')}</div>`;
+    const allL=data.flatMap(d=>d.people.filter(p=>!p.missing));
+    const cards=(state.team==='전체'&&isFull()&&tl.length>1?stampBox('전체',cellsOf(allL),'data-approve-all="1"'):'')+data.map((d,i)=>stampBox(esc(tl[i]),cellsOf(d.people.filter(p=>!p.missing)),`data-approve-team="${esc(tl[i])}"`)).join('');
+    const sum=COLS.map(([c,l])=>{const n=allL.length,k=allL.filter(p=>p[c]).length;return `<span class="${n&&k===n?'on':''}">${l} <b>${k}/${n}</b></span>`;}).join('');
+    const open=saved('wt:apprOpen')==='1';
+    box.innerHTML=`<details class="appr-fold" ${open?'open':''}><summary><span class="t">결재</span>${sum}<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary><div class="appr">${cards}</div></details>`;
+    box.querySelector('details').addEventListener('toggle',e=>saved('wt:apprOpen',e.target.open?'1':''));
   } catch(e){ if(alive())box.innerHTML=`<div class="appr"><span class="alert">${esc(e.message)}</span></div>`; }
 }
 async function review(alive) {
@@ -257,7 +269,7 @@ async function review(alive) {
   const done=eligible.filter(p=>p.director).length;
   const canExport=isFull() && state.me.reviewEnabled && eligible.length>0 && done===eligible.length;
   const who=(e)=>e?` · ${esc(String(e).split('@')[0])}`:'';
-  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div class="tags">${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':COLS.map(([c,l])=>`<span class="tag ${p[c]?'':'missing'}">${l} ${p[c]?'완료'+who(p[c+'By']):'대기'}</span>`).join(' ')}</div><div class="acts">${p.missing?'':cols.filter(c=>!(c==='hr'&&!p.director)).map(c=>apprBtn(c,COLS.find(x=>x[0]===c)[1],`data-approval="${esc(p.id)}"`,p[c])).join('')}</div></div>`).join('');
+  const rows=inScope.map(p=>`<div class="review-row"><div>${personButton(p)}</div><span class="team-label muted">${esc(p.team)}</span><div>${p.missing?'<span class="tag red">월 근무표 확인 필요</span>':`<table class="stamp mini"><tr>${COLS.map(([,l])=>`<th>${l}</th>`).join('')}</tr><tr>${COLS.map(([c,l])=>{const can=cols.includes(c)&&!(c==='hr'&&!p.director),inner=p[c]?`<span class="seal">결재</span>`:'';return `<td>${can?`<button type="button" class="stamp-btn ${p[c]?'done':''}" data-approval="${esc(p.id)}" data-col="${c}" data-value="${p[c]?'0':'1'}" data-tip="${esc(p.name)} ${l} ${p[c]?'결재 취소'+who(p[c+'By']):'결재하기'}">${inner}</button>`:inner}</td>`;}).join('')}</tr></table>`}</div></div>`).join('');
   put((isFull()?panel('월 마감 · PDF',`${state.me.reviewEnabled?'':'<p class="alert">본부장 · 인사팀 계정 활성화 대기 중</p>'}<p>PDF 대상 중 본부장 결재 <strong>${done} / ${eligible.length}명</strong></p><p class="archive-note">각 구성원의 선택 월 구글시트 탭을 PDF로 저장합니다.</p><div class="actions archive-note"><button class="btn primary" data-action="export" ${canExport?'':'disabled'}>PDF ZIP 다운로드</button></div><p id="archive-status" class="muted" role="status"></p>`):'')+panel('구성원 결재',rows?`<div class="review-list">${rows}</div>`:empty('결재할 구성원이 없습니다.')));
 }
 function dialog(title,body,submitLabel,submit) {
@@ -267,13 +279,16 @@ function dialog(title,body,submitLabel,submit) {
 }
 const ALL_TEAMS=['1팀','2팀','3팀','4팀','5팀','6팀','비주얼기획','IP팀'];
 let rosterYm='';
+const rosterOpen=new Set();
 function rosterDialog() {
   rosterYm=rosterYm||state.ym;
   const mine=role()==='leader'?[state.me.team]:(state.me.teams?.length?state.me.teams:ALL_TEAMS);
+  if(!rosterOpen.size)rosterOpen.add(role()==='leader'?state.me.team:(state.team!=='전체'?state.team:mine[0]));
   const opts=(cur)=>ALL_TEAMS.map(t=>`<option value="${esc(t)}"${t===cur?' selected':''}>${esc(t)}</option>`).join('');
-  const sec=mine.map(t=>{const L=files().filter(f=>f.team===t);return `<section class="rs"><h3>${esc(t)} <small>${L.length}명</small></h3>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${sheetLink(f.id)}</span><select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀">${opts(f.team)}</select><button type="button" class="btn sm" data-roster-out="${esc(f.id)}">퇴사</button><button type="button" class="btn sm danger" data-roster-del="${esc(f.id)}">삭제</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="새 구성원 이름"><input name="url" type="url" placeholder="기존 근무표 링크 (없으면 새로 만듦)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></section>`;}).join('');
-  dialog('구성원 관리',`<div class="rs-top"><label><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></label><p class="dialog-sub">팀을 바꾸면 바로 이동 · 퇴사는 반영 월부터 목록에서 빠지고 이전 달 기록은 남음 · 삭제는 모든 달에서 빠짐(시트 파일은 그대로)</p></div>${sec}`);
+  const sec=mine.map(t=>{const L=files().filter(f=>f.team===t);return `<details class="rs" data-rs="${esc(t)}" ${rosterOpen.has(t)?'open':''}><summary><b>${esc(t)}</b><small>${L.length}명</small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>${L.map(f=>`<div class="rs-row"><span class="nm">${esc(f.name)}${sheetLink(f.id)}</span><select class="rs-team" data-roster-move="${esc(f.id)}" aria-label="${esc(f.name)} 팀 이동" data-tip="팀 이동">${opts(f.team)}</select><button type="button" class="ib sm" data-roster-out="${esc(f.id)}" aria-label="퇴사" data-tip="${esc(f.name)} 퇴사 (반영 월부터 목록에서 빠짐)">${svg('out')}</button><button type="button" class="ib sm danger" data-roster-del="${esc(f.id)}" aria-label="삭제" data-tip="${esc(f.name)} 삭제 (모든 달에서 빠짐)">${svg('trash')}</button></div>`).join('')}<div class="rs-add" data-roster-add="${esc(t)}"><input name="name" maxlength="40" placeholder="이름 입력 후 추가 (근무표 시트 자동 생성)"><button class="btn sm primary" type="button" data-roster-addbtn>추가</button></div></details>`;}).join('');
+  dialog('구성원 관리',`<div class="rs-top"><span>반영 월</span><input type="month" id="roster-ym" value="${rosterYm}"></div>${sec}`);
   $('#roster-ym').onchange=e=>{rosterYm=e.target.value;};
+  modal.querySelectorAll('details.rs').forEach(d=>d.addEventListener('toggle',()=>{d.open?rosterOpen.add(d.dataset.rs):rosterOpen.delete(d.dataset.rs);}));
 }
 async function rosterRun(arg,msg) {
   await ops('roster',{ym:rosterYm||state.ym,...arg});
@@ -289,7 +304,7 @@ document.addEventListener('change',async e=>{
   catch(err){notify(err.message);sel.value=f.team;sel.disabled=false;}
 });
 async function rosterAdd(box){
-  const name=box.querySelector('[name=name]').value.trim(), url=box.querySelector('[name=url]').value.trim(), btn=box.querySelector('button');
+  const name=box.querySelector('[name=name]').value.trim(), url='', btn=box.querySelector('button');
   if(!name){notify('이름을 적어 주세요.');return;}
   btn.disabled=true;
   try{await rosterRun({name,team:box.dataset.rosterAdd,url},`${name}님을 ${box.dataset.rosterAdd}에 추가했습니다.`);}
@@ -300,7 +315,7 @@ document.addEventListener('keydown',e=>{const box=e.target.closest?.('[data-rost
 document.addEventListener('click',async e=>{
   const out=e.target.closest?.('[data-roster-out]'), del=e.target.closest?.('[data-roster-del]'); const b=out||del; if(!b)return;
   const f=files().find(x=>x.id===(b.dataset.rosterOut||b.dataset.rosterDel)); if(!f)return;
-  if(!b.dataset.sure){b.dataset.sure='1';b.textContent=out?'퇴사 확인':'삭제 확인';b.classList.add('confirm');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=out?'퇴사':'삭제';b.classList.remove('confirm');}},4000);return;}
+  if(!b.dataset.sure){b.dataset.sure='1';b.classList.add('confirm');notify(`한 번 더 누르면 ${f.name}님 ${out?'퇴사':'삭제'} 처리됩니다.`);setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.classList.remove('confirm');}},4000);return;}
   b.disabled=true;
   try{ if(out) await rosterRun({id:f.id,team:f.team,remove:'1'},`${f.name}님 퇴사 처리 (${(rosterYm||state.ym).slice(2).replace('-','.')}부터 목록 제외).`);
        else await rosterRun({id:f.id,team:f.team,del:'1'},`${f.name}님을 목록에서 삭제했습니다.`); }
