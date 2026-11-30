@@ -1,7 +1,7 @@
 /* 팀 펼침 상태는 화면을 다시 그려도 유지 (다른 팀 눌러도 열린 팀은 그대로) */
 window.wtTreeOpen = window.wtTreeOpen || new Set();
 /* 팀장 (메뉴·목록 맨 위) — 2026-11-30 실장님 확인 필요: 2·3·5·IP팀은 계정 철자로 추정 */
-window.WT_LEADERS = {'1팀':'차희원','2팀':'최은지','3팀':'김나린','4팀':'박현아','5팀':'지영현','IP팀':'한현경'};
+window.WT_LEADERS = {'1팀':'차희원','2팀':'최은지','3팀':'김나린','4팀':'박현아','5팀':'지영현','6팀':'김현진','IP팀':'한현경'};
 const isLeader=(p)=>WT_LEADERS[p.team]===p.name;
 const leaderFirst=(L)=>L.slice().sort((a,b)=>(isLeader(b)-isLeader(a))||a.name.localeCompare(b.name,'ko'));
 function memberTree(list,team,person,admin,manage,esc){
