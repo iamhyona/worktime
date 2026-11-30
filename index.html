@@ -2,6 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>
+  const entry = new URLSearchParams(location.search);
+  if (entry.get('staff') !== '1' && entry.get('review') !== '1') {
+    location.replace('./preview.html');
+  }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>근무표 · 디자인본부</title>
 <meta name="theme-color" content="#f2f4f6">
