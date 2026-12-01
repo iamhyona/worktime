@@ -413,3 +413,6 @@ dialog:has(.rs){width:min(100% - 32px,500px)}
 .tm-row input{height:30px;font-size:13px;font-weight:700}
 .pb:disabled{opacity:.35;cursor:default}
 @media(max-width:640px){.rs-add{grid-template-columns:1fr auto}.rs-add input[name=email]{grid-column:1/-1;order:3}}
+
+.ib.busy svg{animation:wtspin 1.2s linear infinite;opacity:.6}
+.ib.busy{pointer-events:none}

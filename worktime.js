@@ -22,6 +22,7 @@ const ICON = {
   out:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6 1.6 0 3 .6 4.1 1.6"/><path d="M16 17h6"/>',
   move:'<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
   trash:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+  download:'<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/>',
   users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c1.8.8 3 2.6 3 5"/>'
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
@@ -108,7 +109,7 @@ function shell() {
   const roleName={hr:'인사팀',director:'본부장',leader:'팀장 · '+(state.me.team||''),admin:'관리자'}[role()]||'';
   const sheet=p?.url && /^https:\/\/docs\.google\.com\//.test(p.url)?`<a class="ib" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="원본 시트" data-tip="${esc(p.name)} 근무표 시트">${svg('sheet')}</a>`:'';
   app.innerHTML=`<div class="tree-layout">${memberTree(files(),state.team,state.person,state.me.admin,canManage(),esc)}<main class="frame">
-  <header class="top"><button type="button" class="ib tree-launch" aria-controls="schedule-navigation" aria-expanded="false" aria-label="메뉴" data-tip="메뉴">${svg('menu')}</button><div class="scope"><h1>${scope}</h1>${p?`<small>${esc(p.team)}</small>`:''}${roleName?`<small class="role">${esc(roleName)}</small>`:''}</div><div class="top-actions">${sheet}${iconBtn('refresh','refresh','새로고침')}${iconBtn('logout','logout','로그아웃')}</div></header>
+  <header class="top"><button type="button" class="ib tree-launch" aria-controls="schedule-navigation" aria-expanded="false" aria-label="메뉴" data-tip="메뉴">${svg('menu')}</button><div class="scope"><h1>${scope}</h1>${p?`<small>${esc(p.team)}</small>`:''}${roleName?`<small class="role">${esc(roleName)}</small>`:''}</div><div class="top-actions">${sheet}${(isFull()||role()==='leader')?iconBtn('zipall','download',`${monthLabel(state.ym)} ${role()==='leader'?esc(state.me.team):state.team==='전체'?'전체':esc(state.team)} 근무표 PDF 한번에 받기`):''}${iconBtn('refresh','refresh','새로고침')}${iconBtn('logout','logout','로그아웃')}</div></header>
   <div class="bar"><div class="month-nav"><button type="button" class="ib sm" data-action="back" aria-label="이전 달" data-tip="이전 달">${svg('prev')}</button><label class="ym"><span>${ymShort(state.ym)}</span><input type="month" id="month" aria-label="조회 월" value="${state.ym}" min="2000-01" max="2099-12"></label><button type="button" class="ib sm" data-action="next" aria-label="다음 달" data-tip="다음 달">${svg('next')}</button>${state.ym!==now.slice(0,7)?'<button type="button" class="chip" data-action="today">오늘</button>':''}</div></div>
   ${state.view==='dash'?'':`<nav class="tabs" aria-label="보기 방식">`}${state.view==='dash'?'':extra.map(([key,label])=>`<button data-view="${key}" aria-pressed="${state.view===key}">${label}</button>`).join('')+'</nav>'}<div id="appr"></div><div id="content" aria-live="polite"></div></main></div>`;
   if(state.view==='dash'){$('.tree-home')?.setAttribute('aria-pressed','true');document.querySelectorAll('.tree-all [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));}
@@ -422,6 +423,17 @@ async function action(name,button) {
   if(name==='today')return setMonth(now.slice(0,7));
   if(name==='close')return modal.close();
   if(name==='roster')return rosterDialog();
+  if(name==='zipall') {
+    if(button.disabled)return; button.disabled=true; button.classList.add('busy');
+    notify('근무표 PDF를 만들고 있어요. 인원이 많으면 30초~1분 걸려요.');
+    try {
+      const data=await ops('export',{ym:state.ym,team:role()==='leader'?state.me.team:state.team});
+      downloadZip(data);
+      notify(`PDF ${data.count}개를 받았어요`+(data.pending&&data.pending.length?` · 본부장 결재 전 ${data.pending.length}명 포함 (${data.pending.join(', ')})`:''));
+    } catch(e){ notify(e.message); }
+    finally{ button.disabled=false; button.classList.remove('busy'); }
+    return;
+  }
   if(name==='export') {
     button.disabled=true; const status=$('#archive-status'); status.textContent='개인별 PDF를 만들고 압축하는 중…';
     try {const data=await ops('export',{ym:state.ym});downloadZip(data);status.textContent=`PDF ${data.count}개를 ZIP에 저장했습니다.`;}
