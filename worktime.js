@@ -218,7 +218,11 @@ async function calendar(alive) {
       const hint=x ? '저녁 식사 '+(+x.dn||0)+'분\n야근 사유 '+(reason||'미기록') : '';
       return `<button data-day-tip="${esc(hint)}" class="day ${x?.i||x?.o?'':'off'} ${date===now?'today':''} ${x&&reasonItems(x).length?'has-reason':''}" ${hit?`data-edit="${date}" data-source="${esc(hit.s.ym)}"`:'disabled'} aria-label="${dateLabel(date)}${x?.w?', 실 근무 '+duration(x.w):''}"><time datetime="${date}">${+date.slice(8)}</time>${x?.i||x?.o?`<span class="io num">${esc(time(x.i)||'—')}<span class="dash">–</span><span class="out">${esc(time(x.o)||'—')}</span></span><small class="${minutes(x.w)>600?'over':''}">${x.w?duration(x.w):'시간 미입력'}</small><span class="ic">${+x.dn?svg('meal'):''}${reasonItems(x).length?svg('note'):''}</span>`:''}</button>`;
     });
-    put(panel('출근 · 퇴근 · 실 근무',grid,`<small class="muted key">${svg('meal')}저녁 ${svg('note')}야근 사유 · 10시간 넘으면 빨강</small>`)+renderReasonList([...d.values()].filter(({x})=>reasonItems(x).length).map(({x,s})=>({x,s,p:selected()})),true));
+    const WS=window.PLYSH_WTSTATS, wkL=(d.ym===ym?d.weeks||[]:[]).map(w=>({tot:minutes(w.tot)}));
+    const dsx=WS?WS.dayStats([...d.values()].map(({x})=>{const i=time(x.i),o=time(x.o);return x.i&&x.o&&o>i?{i:+i.slice(0,2)*60+ +i.slice(3),o:+o.slice(0,2)*60+ +o.slice(3),m:minutes(x.w)||0}:null;}).filter(Boolean)):null;
+    const hk=m=>m==null?'-':Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'');
+    const statPanel=WS&&dsx?panel('이 달 통계',`<div class="stat-grid"><div><small>평균 실근무</small><b>${hk(dsx.avgWork)}</b></div><div><small>주당 평균 초과근무</small><b>${hk(WS.avgOver(wkL))}</b><span>주 40시간 초과 · 휴가·빈 주 제외</span></div><div><small>지난주 대비</small><b>${WS.lastWeekDelta(wkL)==null?'-':(WS.lastWeekDelta(wkL)>=0?'+':'−')+hk(Math.abs(WS.lastWeekDelta(wkL)))}</b></div><div><small>야근한 날</small><b>${dsx.night}일</b><span>18시 30분 이후 퇴근</span></div></div>`):'';
+    put(statPanel+panel('출근 · 퇴근 · 실 근무',grid,`<small class="muted key">${svg('meal')}저녁 ${svg('note')}야근 사유 · 10시간 넘으면 빨강</small>`)+renderReasonList([...d.values()].filter(({x})=>reasonItems(x).length).map(({x,s})=>({x,s,p:selected()})),true));
     return;
   }
   const day=state.date.startsWith(ym+'-')?state.date:ym+'-01';
