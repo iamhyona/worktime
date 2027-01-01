@@ -84,6 +84,8 @@ async function login(pin,kind='google') {
 function signOut() {
   state.revision++; state.me=null; state.credential=''; state.cache.clear();
   reviewToken(''); saved('wt:pin','');
+  /* 비공개 주소에서는 로그인 문도 함께 닫는다 */
+  if (/\.pages\.dev$/.test(location.hostname)) { fetch('/__auth/logout',{method:'POST'}).finally(()=>location.reload()); return; }
   loginScreen();
 }
 const files=()=>state.me?.files || [];
